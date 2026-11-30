@@ -1,3 +1,4 @@
+import { createClient as createServiceClient } from "@supabase/supabase-js";
 import { generateObject } from "ai";
 import { z } from "zod";
 import { getModel } from "@/lib/ai-client";
@@ -9,6 +10,7 @@ import {
 } from "@/lib/ai-config";
 import { createLogger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
+import { getSupabaseServerUrl, getSupabaseServiceRoleKey } from "@/lib/supabase/env";
 
 const log = createLogger("lib/services/enhanced-database-service");
 import type {
@@ -204,7 +206,11 @@ Candidate controls: ${JSON.stringify(candidateSummaries)}`,
     targetFramework: string
   ): Promise<FrameworkCrosswalk[]> {
     try {
-      const supabase = await createClient();
+      // The authenticated search route is the access boundary for this shared catalog.
+      // Direct API-role reads are denied by the database grants.
+      const supabase = createServiceClient(getSupabaseServerUrl(), getSupabaseServiceRoleKey(), {
+        auth: { autoRefreshToken: false, persistSession: false },
+      });
       const { data, error } = await supabase
         .from("framework_crosswalk")
         .select("*")
