@@ -14,7 +14,7 @@ permissions:
   issues: write
 
 concurrency:
-  group: prod-smoke-${{ github.ref }}
+  group: prod-smoke-production
   cancel-in-progress: false
 
 env:
@@ -84,3 +84,20 @@ jobs:
           else
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
           fi
+
+      - name: Close recovered smoke incidents
+        if: success() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          recovered=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
+            --search '"Prod smoke check failed" in:title' --limit 100 \
+            --json number,title,author \
+            --jq '.[] | select(.title == "Prod smoke check failed" and .author.is_bot == true and .author.login == "app/github-actions") | .number')
+          while IFS= read -r number; do
+            [ -n "$number" ] || continue
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" \
+              --comment "Recovered: all production smoke checks passed. $RUN_URL" \
+              --reason completed
+          done <<< "$recovered"
