@@ -76,7 +76,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
-    "csv-parse": "^6.2.1",
+    "csv-parse": "^7.0.2",
     "csv-stringify": "^6.9.0",
     "date-fns": "4.1.0",
     "dotenv": "^17.4.2",
@@ -84,7 +84,7 @@
     "input-otp": "^1.5.0",
     "lucide-react": "^0.454.0",
     "mammoth": "^1.13.0",
-    "next": "16.4.3",
+    "next": "16.4.5",
     "next-themes": "^0.4.6",
     "node-fetch": "^3.3.2",
     "pdf-lib": "^1.17.1",
@@ -114,7 +114,7 @@
     "@types/react-dom": "^19.3.0",
     "baseline-browser-mapping": "^2.11.34",
     "eslint": "^9.39.5",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.5",
     "husky": "^9.1.7",
     "postcss": "^8.5.32",
     "prettier": "^3.6.2",
@@ -130,7 +130,6 @@
     "overrides": {
       "glob@>=10.2.0 <10.5.0": "^10.5.0",
       "minimatch@<3.1.4": "^3.1.4",
-      "minimatch@>=9.0.0 <9.0.7": "^9.0.7",
       "flatted@<3.4.2": "^3.4.2",
       "picomatch@<2.3.2": "^2.3.2",
       "picomatch@>=4.0.0 <4.0.4": "^4.0.4",
@@ -142,7 +141,11 @@
       "postcss@<8.5.26": "^8.5.26",
       "@babel/core@<=7.29.0": ">=7.29.6",
       "browserslist@<=4.28.6": ">=4.28.7",
-      "@xmldom/xmldom@>=0.7.0 <=0.8.14": ">=0.8.15"
+      "@xmldom/xmldom@>=0.7.0 <=0.8.14": ">=0.8.15",
+      "cross-spawn@7": "7.1.1",
+      "minimatch@9": "11.0.10",
+      "minimatch@10": "11.0.10",
+      "@ai-sdk/provider-utils@3": "3.0.28"
     }
   }
 }
