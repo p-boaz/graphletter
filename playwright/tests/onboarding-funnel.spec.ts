@@ -5,14 +5,18 @@ import { expect, test } from "@playwright/test";
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe("landing hero", () => {
-  test("has a primary 'Try it' CTA and a benefit-led H1", async ({ page }) => {
+  test("leads with the local review and keeps the live assessment available", async ({ page }) => {
     await page.goto("/");
     const h1 = page.getByRole("heading", { level: 1 });
     await expect(h1).toContainText(/compliance|evidence|framework/i);
     await expect(h1).not.toHaveText("Graphletter");
     const primary = page.getByTestId("hero-primary-cta");
     await expect(primary).toBeVisible();
-    await expect(primary).toHaveAttribute("href", "/try");
+    await expect(primary).toHaveAttribute("href", "#run-locally");
+    await expect(page.getByRole("link", { name: "Try a live AI assessment" })).toHaveAttribute(
+      "href",
+      "/try"
+    );
   });
 
   test("landing page ends with a CTA above the footer", async ({ page }) => {
