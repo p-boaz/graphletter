@@ -1,0 +1,4 @@
+system,reviewed_on,account,privilege,decision,reviewer,reason,ticket
+Payroll,2026-09-22,lee,View reports,keep,A. Ruiz,Reconciles payroll totals,
+Payroll,2026-09-22,lee,Approve payments,remove,A. Ruiz,Temporary cover ended,IT-184
+Payroll,2026-09-22,svc-archive,Export reports,keep,A. Ruiz,Archives month-end reports,

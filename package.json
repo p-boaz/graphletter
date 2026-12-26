@@ -19,6 +19,7 @@
     "test:ui:auth": "playwright test playwright/tests/auth.spec.ts --headed",
     "test:ui:debug": "playwright test --debug",
     "test:scf": "node --import tsx scripts/test-scf-parser.ts",
+    "review:access": "tsx scripts/review-access.ts",
     "eval:artifact-classifier": "tsx scripts/eval-artifact-classifier.ts",
     "extract:scf": "node --import tsx scripts/extract-scf.ts",
     "seed": "node --import tsx scripts/seed-all.ts",
