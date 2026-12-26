@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Graphletter · Evidence review</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+        padding: 1rem 3vw;
+        max-width: 1500px;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        color: #171e29;
+        background: #fafaf9;
+      }
+      header,
+      nav,
+      .tools {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        align-items: center;
+      }
+      header,
+      nav {
+        padding: 0.6rem 0;
+        justify-content: space-between;
+      }
+      nav {
+        border-block: 1px solid #cbd1d9;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2rem;
+      }
+      article {
+        min-width: 0;
+        overflow: auto;
+        height: calc(100vh - 15rem);
+        padding: 0.6rem 0.7rem 2rem 0;
+      }
+      article:first-child {
+        background: #fffdf7;
+        padding: 1.2rem;
+        border-inline: 1px solid #eadfce;
+      }
+      h1,
+      h2 {
+        font:
+          bold 1.65rem Georgia,
+          serif;
+        margin: 0;
+      }
+      h2 {
+        font-size: 1.3rem;
+      }
+      h3 {
+        font-size: 0.98rem;
+        margin-bottom: 0.25rem;
+      }
+      small,
+      #source,
+      #count {
+        overflow-wrap: anywhere;
+        font-size: 0.84rem;
+        color: #485463;
+      }
+      button,
+      select,
+      input,
+      textarea {
+        color: inherit;
+        font: inherit;
+        border: 1px solid #abb2ba;
+        border-radius: 0.3rem;
+        padding: 0.45rem 0.65rem;
+        max-width: 100%;
+        background: white;
+      }
+      button,
+      select {
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      #save {
+        background: #18273c;
+        border-color: #18273c;
+        color: white;
+      }
+      :focus-visible {
+        outline: 3px solid #c75010;
+        outline-offset: 2px;
+      }
+      details {
+        margin: 0.45rem 0 0.85rem;
+      }
+      summary {
+        cursor: pointer;
+        color: #824100;
+        font-weight: 600;
+      }
+      pre,
+      label,
+      #description {
+        display: block;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font: inherit;
+        margin: 0.5rem 0;
+      }
+      pre {
+        font:
+          1.09rem/1.55 Georgia,
+          serif;
+        margin: 1rem 0;
+        border-left: 3px solid #dc834f;
+        padding-left: 1rem;
+      }
+      label select:valid {
+        border-left: 4px solid #166448;
+      }
+      label {
+        border-top: 1px solid #d9dfe5;
+        padding: 0.8rem 0;
+      }
+      label select,
+      textarea {
+        display: block;
+        margin-top: 0.5rem;
+        min-width: min(13rem, 100%);
+      }
+      textarea {
+        width: 100%;
+      }
+      #status {
+        font-weight: 600;
+        color: #8a3c0e;
+        display: block;
+      }
+      @media (max-width: 800px) {
+        h1 {
+          font-size: 1.2rem;
+        }
+        .tools {
+          gap: 0.35rem;
+          justify-content: space-between;
+          width: 100%;
+        }
+        .tools button,
+        nav button {
+          font-size: 0.87rem;
+          padding: 0.5rem;
+        }
+        nav {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 0.45rem;
+        }
+        #jump {
+          grid-column: 1/-1;
+          grid-row: 1;
+          width: 100%;
+        }
+        main {
+          display: block;
+        }
+        article {
+          height: auto;
+          overflow: visible;
+          padding: 0.8rem 0;
+        }
+        article:first-child {
+          max-height: 40vh;
+          overflow: auto;
+        }
+        input,
+        select,
+        .tools {
+          min-width: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Graphletter · <span id="name"></span></h1>
+      <div class="tools">
+        <span id="count" role="status"></span>
+        <input type="file" accept=".json" id="file" hidden />
+        <button id="load">Resume</button>
+        <button id="save">Save answers</button>
+      </div>
+    </header>
+    <small id="scope"></small>
+    <small>Offline worksheet. Save before closing.</small>
+    <strong id="status" role="alert"></strong>
+    <nav aria-label="Cases">
+      <button id="previous">Previous</button>
+      <select aria-label="Case" id="jump"></select>
+      <button id="next">Next</button>
+    </nav>
+    <details id="guide" open>
+      <summary>How to judge this evidence</summary>
+      <div id="rules"></div>
+    </details>
+    <main>
+      <article aria-label="Evidence" tabindex="0">
+        <h2>Source evidence</h2>
+        <details>
+          <summary>Source details</summary>
+          <div id="source"></div>
+        </details>
+        <pre id="text"></pre>
+      </article>
+      <article aria-label="Decision" tabindex="0">
+        <h2 id="title"></h2>
+        <div id="description"></div>
+        <div id="questions"></div>
+      </article>
+    </main>
+    <script type="application/json" id="packet">
+      <!--PACKET-->
+    </script>
+    <script>
+      const el = (id) => document.getElementById(id);
+      const { name: mode, sheets, fingerprint, edition } = JSON.parse(el("packet").textContent);
+      el("guide").open = window.innerWidth > 800;
+      const total = sheets.reduce((n, s) => n + s.questions.length, 0);
+      const jump = el("jump");
+      const answers = Object.fromEntries(sheets.map((s) => [s.id, {}]));
+      let dirty = false;
+      el("name").textContent = mode === "labels" ? "Reference decisions" : "Finding review";
+      el("scope").textContent = `Secure Controls Framework ${edition} · ${sheets.length} cases. `;
+      el("rules").textContent =
+        mode === "labels"
+          ? "Pass when the evidence meets the objective. Partial means it covers part of the objective. Fail when this type of record should demonstrate it but does not. Choose not_applicable only if this type of record could never demonstrate it. Judge maturity from the supplied criteria. A written rule alone cannot show that someone followed it."
+          : "Check every claim against the source, including the rationale and actions. A quote can be genuine and still fail to support the conclusion. Rate the requested fields from 1 to 4. Use 1 for incorrect, 2 for generic, 3 for correct and specific, 4 for a precise conclusion or action that resolves the gap. Record the reason for any concern.";
+      sheets.forEach((s, i) => jump.add(new Option(s.title, String(i))));
+      function progress() {
+        let done = 0;
+        sheets.forEach((s, i) => {
+          const n = s.questions.filter((q) => q.options.includes(answers[s.id][q.key])).length;
+          done += n;
+          jump.options[i].textContent =
+            `${n === s.questions.length ? "✓ " : ""}${i + 1}. ${s.title} (${n}/${s.questions.length})`;
+        });
+        el("count").textContent = `${done} / ${total} answered`;
+      }
+      function show(index) {
+        jump.selectedIndex = index;
+        const sheet = sheets[index];
+        const row = answers[sheet.id];
+        el("previous").disabled = index === 0;
+        el("next").disabled = index === sheets.length - 1;
+        el("title").textContent = sheet.title;
+        el("description").textContent = sheet.description;
+        el("source").textContent = sheet.source;
+        el("text").textContent = sheet.content;
+        el("questions").replaceChildren();
+        for (const q of [...sheet.questions, { key: "note", title: "Reviewer notes (optional)" }]) {
+          const label = document.createElement("label");
+          label.textContent = q.title;
+          const input = document.createElement(q.options ? "select" : "textarea");
+          if (q.options) {
+            input.required = true;
+            input.add(new Option("Choose…", ""));
+            q.options.forEach((option) => input.add(new Option(option, option)));
+          }
+          input.value = row[q.key] ?? "";
+          input.oninput = () => {
+            row[q.key] = input.value;
+            dirty = true;
+            el("status").textContent = "";
+            progress();
+          };
+          label.append(input);
+          el("questions").append(label);
+        }
+        document.querySelectorAll("article").forEach((p) => (p.scrollTop = 0));
+        progress();
+      }
+      jump.onchange = () => show(jump.selectedIndex);
+      el("previous").onclick = () => show(jump.selectedIndex - 1);
+      el("next").onclick = () => show(jump.selectedIndex + 1);
+      el("save").onclick = () => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob([JSON.stringify({ fingerprint, answers }, null, 2)], {
+            type: "application/json",
+          })
+        );
+        a.download = mode + ".json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        dirty = false;
+        el("status").textContent = "Keep the downloaded file to resume your review.";
+      };
+      el("load").onclick = () => {
+        if (!dirty || confirm("Replace the unsaved answers with a file?")) el("file").click();
+      };
+      el("file").onchange = async (event) => {
+        const [file] = event.target.files;
+        if (!file) return;
+        event.target.value = "";
+        try {
+          const data = JSON.parse(await file.text());
+          if (data.fingerprint !== fingerprint) throw Error();
+          for (const s of sheets) {
+            const row = data.answers[s.id];
+            if (
+              !row ||
+              typeof row !== "object" ||
+              Array.isArray(row) ||
+              Object.entries(row).some(
+                ([k, v]) =>
+                  typeof v !== "string" ||
+                  (k !== "note" &&
+                    !s.questions.some((q) => q.key === k && (!v || q.options.includes(v))))
+              )
+            )
+              throw Error();
+          }
+          sheets.forEach((s) => (answers[s.id] = data.answers[s.id]));
+          dirty = false;
+          el("status").textContent = "Answers loaded.";
+          show(
+            Math.max(
+              0,
+              sheets.findIndex((s) => s.questions.some((q) => !answers[s.id][q.key]))
+            )
+          );
+        } catch {
+          el("status").textContent =
+            "This file does not match the worksheet. Your answers have not changed.";
+        }
+      };
+      window.onbeforeunload = (e) => {
+        if (dirty) {
+          e.preventDefault();
+          e.returnValue = true;
+        }
+      };
+      show(0);
+    </script>
+  </body>
+</html>

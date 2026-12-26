@@ -1,3 +1,4 @@
+import type { generateObject } from "ai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { createClient } from "@/lib/supabase/server";
 import type { EvidenceSpan } from "./contract";
@@ -44,6 +45,11 @@ export type ServiceSupabaseClient = SupabaseClient;
 export type ImagePayload = { base64: string; mimeType: string } | null;
 
 export type AssessmentLogContext = {
+  abortSignal?: AbortSignal;
+  // The local benchmark meters each provider call and skips retries and shared health writes.
+  singleAttempt?: (
+    params: Parameters<typeof generateObject>[0]
+  ) => ReturnType<typeof generateObject>;
   requestId: string;
   sessionId: string | null;
   evidenceId: string;

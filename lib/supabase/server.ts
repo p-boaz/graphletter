@@ -2,11 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getSupabaseAnonKey, getSupabaseServerUrl } from "@/lib/supabase/env";
 
-// Get environment variables directly to avoid Node.js process.version checks
-const supabaseUrl = getSupabaseServerUrl();
-const supabaseKey = getSupabaseAnonKey();
-
 export async function createClient() {
+  const supabaseUrl = getSupabaseServerUrl();
+  const supabaseKey = getSupabaseAnonKey();
   const cookieStore = await cookies();
 
   return createServerClient(supabaseUrl, supabaseKey, {

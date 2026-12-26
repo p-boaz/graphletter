@@ -1,11 +1,9 @@
 import { appendAIAssessmentLog } from "@/lib/ai/assessment-logging";
-import { validateObjectiveAssessmentQuality } from "@/lib/ai/assessment-quality";
 import { COMPLIANCE_AI_CONFIG } from "@/lib/ai-config";
 import { createLogger } from "@/lib/logger";
 import { createBasicAssessment } from "./basic-assessment";
-import { assessmentContractMetadata, assessmentTruncationKillSwitchEnabled } from "./contract";
-import { assessMaturityLevel } from "./maturity-assessment";
-import { assessAgainstObjectives } from "./objective-assessment";
+import { assessmentContractMetadata } from "./contract";
+import { evaluateControl } from "./evaluate-control";
 import type {
   AssessmentLogContext,
   AssessmentObjective,
@@ -239,61 +237,24 @@ export async function runControlAssessment(
       return basicAssessment;
     }
 
-    const legacyMode = assessmentTruncationKillSwitchEnabled();
-    const objectiveAssessmentPromise = assessAgainstObjectives(
-      fileContent,
-      imageData,
-      objectives,
-      controlData.title,
-      controlData.description,
-      {
-        ...logContext,
-        objectiveIds: objectives.map((objective: AssessmentObjective) => objective.id),
-      }
-    );
-    const maturityAssessmentPromise: Promise<MaturityAssessmentResult | null> = maturityLevels
-      ? assessMaturityLevel(
-          fileContent,
-          imageData,
-          scfControlId,
-          controlData.title,
-          controlData.description,
-          maturityLevels,
-          typeof controlData.target_maturity_level === "number"
-            ? controlData.target_maturity_level
-            : null,
-          logContext
-        )
-      : Promise.resolve(null);
-
-    const [objectiveResults, maturityAssessment] = await Promise.all([
-      objectiveAssessmentPromise,
-      maturityAssessmentPromise,
-    ]);
-
-    if (!legacyMode) {
-      const qualityCheck = validateObjectiveAssessmentQuality(objectiveResults, objectives.length);
-      if (!qualityCheck.isValid) {
-        throw new Error(`Quality gate failed for control ${scfControlId}: ${qualityCheck.reason}`);
-      }
+    const { objectiveResults, enhancedObjectiveResults, maturityAssessment, quality, summary } =
+      await evaluateControl(
+        fileContent,
+        imageData,
+        controlData,
+        objectives,
+        maturityLevels,
+        logContext
+      );
+    if (!quality.isValid) {
+      throw new Error(`Quality gate failed for control ${scfControlId}: ${quality.reason}`);
     }
-
-    // Calculate overall result
-    const passCount = objectiveResults.filter((r) => r.result === "pass").length;
-    const totalCount = objectiveResults.filter((r) => r.result !== "not_applicable").length;
-    const avgConfidence =
-      objectiveResults.reduce((sum, r) => sum + r.confidence, 0) / objectiveResults.length;
-
-    let overallResult: "pass" | "fail" | "partial" | "not_applicable";
-    if (totalCount === 0) {
-      overallResult = "not_applicable";
-    } else if (passCount === totalCount) {
-      overallResult = "pass";
-    } else if (passCount > 0) {
-      overallResult = "partial";
-    } else {
-      overallResult = "fail";
-    }
+    const {
+      passed: passCount,
+      total: totalCount,
+      confidence: avgConfidence,
+      overall: overallResult,
+    } = summary;
 
     const { data: existingObjectiveCandidates, error: existingObjectiveError } =
       await serviceSupabase
@@ -391,23 +352,6 @@ export async function runControlAssessment(
         createdAssessments.push({ id: assessmentData.id });
       }
     }
-
-    // Prepare enhanced objective results with AO details
-    const enhancedObjectiveResults = objectiveResults.map((result) => {
-      const objectiveData = objectives.find(
-        (obj: AssessmentObjective) => obj.id === result.objective_id
-      );
-      return {
-        scf_ao_id: objectiveData?.scf_ao_id,
-        assessment_objective: objectiveData?.assessment_objective,
-        assessment_procedure: objectiveData?.assessment_procedure,
-        expected_results: objectiveData?.expected_results,
-        result: result.result,
-        confidence: result.confidence,
-        reasoning: result.reasoning,
-        evidence_quotes: result.evidence_quotes,
-      };
-    });
 
     // Create or reuse summary assessment
     let summaryAssessmentData: { id: string } | null = null;

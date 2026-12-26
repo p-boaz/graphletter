@@ -5,7 +5,14 @@ import { Footer } from "@/components/footer";
 import { PipelineDiagram } from "@/components/how-it-works/pipeline-diagram";
 import { Navigation } from "@/components/navigation";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { MAPPED_FRAMEWORK_COUNT } from "@/lib/scf-parser";
+import {
+  CONTROL_COUNT,
+  FRAMEWORK_COUNT,
+  CROSSWALK_COUNT,
+  SCF_EDITION,
+  formatStat,
+} from "@/lib/scf/catalog-stats";
+import { GITHUB_URL } from "@/lib/config/links";
 import { pageTitle } from "@/lib/seo/page-title";
 import {
   analysisLayers,
@@ -20,7 +27,6 @@ import {
   scfSourceLinks,
   workflowSteps,
 } from "@/lib/content/compliance-explainer";
-import { supabase } from "@/lib/database/supabase";
 import { GLOSSARY } from "@/lib/how-it-works/glossary";
 
 export const metadata: Metadata = { title: pageTitle("Docs") };
@@ -31,12 +37,6 @@ const GLOSSARY_TERMS_IN_PAGE_GLOSSARY = new Set([
   "One assessment, many frameworks",
 ]);
 
-type ScfStats = {
-  controls: number;
-  frameworks: number;
-  mappings: number;
-} | null;
-
 function graphStatusBadgeClass(status: string): string {
   if (status === "compliant") return "border-green-200 bg-green-50 text-green-800";
   if (status === "partial") return "border-amber-200 bg-amber-50 text-amber-800";
@@ -44,28 +44,7 @@ function graphStatusBadgeClass(status: string): string {
   return "border-orange-200 bg-orange-50 text-orange-800";
 }
 
-async function getScfStats(): Promise<ScfStats> {
-  try {
-    const [controlsResult, frameworksResult, mappingsResult] = await Promise.all([
-      supabase.from("scf_controls").select("id", { count: "exact", head: true }),
-      supabase.from("scf_frameworks").select("id", { count: "exact", head: true }),
-      supabase.from("scf_control_mappings").select("id", { count: "exact", head: true }),
-    ]);
-
-    return {
-      controls: controlsResult.count || 0,
-      frameworks: frameworksResult.count || 0,
-      mappings: mappingsResult.count || 0,
-    };
-  } catch (error) {
-    console.error("Unable to load SCF stats for docs page:", error);
-    return null;
-  }
-}
-
-export default async function DocsPage() {
-  const stats = await getScfStats();
-
+export default function DocsPage() {
   return (
     <TooltipProvider>
       <div className="min-h-screen bg-white">
@@ -81,32 +60,45 @@ export default async function DocsPage() {
               <p className="ft-sans text-lg text-slate-700 leading-relaxed">{explainerIntro}</p>
               <div className="rounded-xl border border-ft-pink/30 bg-white p-4 shadow-sm">
                 <p className="ft-sans text-sm text-slate-700 leading-relaxed">
-                  Need the fast version? Upload evidence, Graphletter maps it to SCF controls,
-                  evaluates objective-by-objective, and returns coverage and prioritized gaps.
+                  Start with a{" "}
+                  <Link href="/#access-review" className="underline">
+                    payroll access review
+                  </Link>
+                  . Compare permissions, reviewer decisions and a later export, then{" "}
+                  <a className="underline" href={GITHUB_URL + "/blob/main/docs/ACCESS-REVIEW.md"}>
+                    check your own files locally
+                  </a>
+                  . This check needs no account or AI key.
+                </p>
+                <p className="mt-3 text-sm leading-relaxed text-slate-700">
+                  The web assessment compares a document with individual requirements. Read the
+                  cited passages and verify what happened in practice. See{" "}
+                  <a className="underline" href={GITHUB_URL + "/blob/main/docs/EVAL.md"}>
+                    what we have measured
+                  </a>
+                  . The catalog below uses SCF {SCF_EDITION}.
                 </p>
               </div>
-              {stats && (
-                <div className="grid max-w-2xl grid-cols-3 gap-3">
-                  <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-center">
-                    <div className="ft-serif text-2xl font-bold text-ft-black">
-                      {stats.controls.toLocaleString()}
-                    </div>
-                    <div className="ft-sans text-xs text-slate-600">SCF controls</div>
+              <div className="grid max-w-2xl grid-cols-3 gap-3">
+                <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-center">
+                  <div className="ft-serif text-2xl font-bold text-ft-black">
+                    {formatStat(CONTROL_COUNT)}
                   </div>
-                  <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-center">
-                    <div className="ft-serif text-2xl font-bold text-ft-black">
-                      {stats.frameworks.toLocaleString()}
-                    </div>
-                    <div className="ft-sans text-xs text-slate-600">Frameworks</div>
-                  </div>
-                  <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-center">
-                    <div className="ft-serif text-2xl font-bold text-ft-black">
-                      {stats.mappings.toLocaleString()}
-                    </div>
-                    <div className="ft-sans text-xs text-slate-600">Control mappings</div>
-                  </div>
+                  <div className="ft-sans text-xs text-slate-600">SCF controls</div>
                 </div>
-              )}
+                <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-center">
+                  <div className="ft-serif text-2xl font-bold text-ft-black">
+                    {formatStat(FRAMEWORK_COUNT)}
+                  </div>
+                  <div className="ft-sans text-xs text-slate-600">Frameworks</div>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-center">
+                  <div className="ft-serif text-2xl font-bold text-ft-black">
+                    {formatStat(CROSSWALK_COUNT)}
+                  </div>
+                  <div className="ft-sans text-xs text-slate-600">Control mappings</div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -217,9 +209,9 @@ export default async function DocsPage() {
             </div>
             <div className="mt-6 rounded-xl border border-purple-200 bg-purple-50 p-4">
               <p className="ft-sans text-sm text-purple-900 leading-relaxed">
-                After assessment, each control shows its assessed maturity level, an optional target
-                level with gap analysis, and AI-generated recommendations for reaching the next
-                level.
+                When maturity criteria are available, the model can suggest a level and next steps.
+                Check its explanation against the criteria and the records. A target appears only
+                when one is configured.
               </p>
             </div>
           </div>
@@ -515,7 +507,7 @@ export default async function DocsPage() {
                   </li>
                   <li>
                     <span className="font-mono text-slate-500">scf_frameworks</span> —{" "}
-                    {MAPPED_FRAMEWORK_COUNT} mapped regulatory standards
+                    {FRAMEWORK_COUNT} supported frameworks
                   </li>
                   <li>
                     <span className="font-mono text-slate-500">scf_control_mappings</span> —

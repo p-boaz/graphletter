@@ -1,3 +1,5 @@
+import { FRAMEWORK_COUNT, SCF_EDITION } from "@/lib/scf/catalog-stats";
+
 export type ResearchStatus = "active" | "planned" | "shipped";
 
 export interface ResearchTopic {
@@ -18,8 +20,7 @@ export const RESEARCH_TOPICS: ResearchTopic[] = [
     summary:
       "Modeling relationships between SCF controls, assessment objectives, and cross-framework mappings as a navigable graph structure.",
     bullets: [
-      // 81 = MAPPED_FRAMEWORK_COUNT (lib/scf-parser.ts); hardcoded to keep the parser table out of client bundles
-      "SCF 2026.2 normalization across 81 mapped frameworks.",
+      `Graphletter uses SCF ${SCF_EDITION} for ${FRAMEWORK_COUNT} supported frameworks. Each edition stays fixed until the mappings have been checked.`,
       "Hierarchical domain → control → objective → evidence relationships.",
       "Cross-framework traceability — one evidence base, many framework views.",
       "Graph-based gap propagation: a gap on one control surfaces across every framework it maps to.",
@@ -33,8 +34,8 @@ export const RESEARCH_TOPICS: ResearchTopic[] = [
       "Developing reliable confidence metrics for LLM-based evidence assessment against compliance controls.",
     bullets: [
       "Per-objective confidence as a 0.0–1.0 score, bucketed into low / medium / high for display.",
-      "Low model temperatures (0.1–0.2) to keep assessments consistent across runs.",
-      "Open question: how well does model-reported confidence track human-auditor agreement?",
+      "Compare repeated assessments of the same evidence to measure consistency.",
+      "How often does a reviewer agree with high-confidence findings?",
     ],
   },
   {

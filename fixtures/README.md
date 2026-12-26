@@ -1,6 +1,12 @@
 # Fixtures
 
-Synthetic inputs used by evaluation scripts. None of these files contain customer data.
+Synthetic examples and references to public documents. Keep customer records out of this directory.
+
+## `assessment-quality/sources.json`
+
+This manifest pins GitLab handbook sources by checksum and selects control pairs from the Secure Controls Framework evidence request list. The first five sources use their immutable URLs from [the historical probe](assessment-probe-manifest.csv). The control selections are independent of the earlier probe. In particular, the periodic access review uses `IAC-17`.
+
+Run `pnpm eval:assessment prepare` to verify the public texts, check the catalog and generate an offline worksheet under `scripts/out/assessment-quality/labels.html`. The four synthetic cases use the [payroll example](../public/samples/access-review/). Preparation makes no model calls. Save the answers separately and keep them out of public commits until reviewed. See [the evaluation record](../docs/EVAL.md) for the distinction between assessment decisions and classification.
 
 ## `classifier-mapping.csv`
 

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   // "60+" is a durable floor for MAPPED_FRAMEWORK_COUNT (lib/scf-parser.ts);
   // a Playwright assertion in public-pages.spec.ts pins this description.
   description:
-    "Upload your policies and evidence — Graphletter checks them against SOC 2, ISO 27001, NIST, and 60+ other frameworks, and shows exactly what passes, what's missing, and why.",
+    "Check access reviews locally or assess documents against controls mapped to SOC 2, ISO 27001, NIST, and 60+ other frameworks. Inspect the evidence behind each finding.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

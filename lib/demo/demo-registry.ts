@@ -1,11 +1,8 @@
+export const DEMO_TIMEOUT_MS = 90_000;
+
 export interface DemoSample {
   id: string;
   label: string;
-  /**
-   * @deprecated Kept equal to `label` for one release cycle of
-   * backwards compat. Downstream callers should migrate to `label`.
-   */
-  artifactName: string;
   erlId: string;
   scfControlId: string;
   sampleFileName: string;
@@ -22,22 +19,8 @@ export interface DemoSample {
  */
 export const DEMO_SAMPLES: DemoSample[] = [
   {
-    id: "gov-charter",
-    label: "Cybersecurity Program Charter",
-    artifactName: "Cybersecurity Program Charter",
-    erlId: "E-GOV-01",
-    scfControlId: "GOV-01",
-    sampleFileName: "sample-cybersecurity-charter.txt",
-    evidenceType: "policy",
-    documentDescription:
-      "A governance document that defines an organization's cybersecurity program — its structure, roles, and objectives.",
-    controlSummary:
-      "Does the organization have a formal cybersecurity program with defined governance, roles, and responsibilities?",
-  },
-  {
     id: "crypto-key-mgmt",
     label: "Cryptographic Key Management",
-    artifactName: "Cryptographic Key Management",
     erlId: "E-CRY-02",
     scfControlId: "CRY-09",
     sampleFileName: "sample-crypto-key-management.txt",
@@ -48,9 +31,20 @@ export const DEMO_SAMPLES: DemoSample[] = [
       "Does the organization manage cryptographic keys through their full lifecycle — generation, storage, rotation, and destruction?",
   },
   {
+    id: "gov-charter",
+    label: "Cybersecurity Program Charter",
+    erlId: "E-GOV-01",
+    scfControlId: "GOV-01",
+    sampleFileName: "sample-cybersecurity-charter.txt",
+    evidenceType: "policy",
+    documentDescription:
+      "A governance document that defines an organization's cybersecurity program — its structure, roles, and objectives.",
+    controlSummary:
+      "Does the organization have a formal cybersecurity program with defined governance, roles, and responsibilities?",
+  },
+  {
     id: "privacy-notice",
     label: "Data Privacy Notice",
-    artifactName: "Data Privacy Notice",
     erlId: "E-PRI-08",
     scfControlId: "PRI-02",
     sampleFileName: "sample-data-privacy-notice.txt",

@@ -1,0 +1,1 @@
+Each quarter, the payroll owner reviews every employee, contractor and service account with payroll access. Record the business need for each privilege. Remove unnecessary privileges and check the result against a fresh export.

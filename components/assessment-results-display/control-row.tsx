@@ -12,16 +12,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { KeyboardEvent } from "react";
+import { EvidenceSpecimen } from "@/components/objective-assessment-list";
+import { summarizeObjectives } from "@/lib/assessments/summary";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AssessmentStatusBadge, ConfidenceBadge } from "@/components/ui/status-badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ControlGroup, ObjectiveDetail } from "./types";
-import {
-  getControlOverallConfidence,
-  getControlOverallResult,
-  getTopGapAndRecommendation,
-} from "./utils";
+import { getTopGapAndRecommendation } from "./utils";
 
 interface ControlRowProps {
   control: ControlGroup;
@@ -47,9 +45,10 @@ export function ControlRow({
   hideSummary = false,
 }: ControlRowProps) {
   const hasObjectives = control.objectives.length > 0;
-  const overallResult = getControlOverallResult(control.objectives);
+  const { overall: overallResult, confidence: overallConfidence } = summarizeObjectives(
+    control.objectives
+  );
   const overallResultLabel = overallResult.replace(/_/g, " ").toUpperCase();
-  const overallConfidence = getControlOverallConfidence(control.objectives);
   const maturityAssessment = control.maturity_assessment;
   const { topGap, topRecommendation } = getTopGapAndRecommendation(control.objectives);
   const isLowConfidence = overallConfidence < 0.6;
@@ -57,7 +56,7 @@ export function ControlRow({
   // inline objectives view; the full-record dialog is a labeled action inside
   // the expanded panel. Two adjacent chevrons doing different things confused
   // users (QA 2026-07-09 round 5).
-  const rowIsInteractive = hasObjectives || enableRowDetailDialog;
+  const rowIsInteractive = !hideSummary && (hasObjectives || enableRowDetailDialog);
   // "Approve Assessment" approves the underlying evidence, not the assessment
   // row, so key the review stripe on the linked evidence status too — rows
   // stayed amber forever otherwise (QA 2026-07-09 round 5).
@@ -115,7 +114,7 @@ export function ControlRow({
             : `Open assessment details for ${control.control_id}, verdict ${overallResultLabel}`
           : undefined
       }
-      aria-expanded={hasObjectives ? isExpanded : undefined}
+      aria-expanded={rowIsInteractive && hasObjectives ? isExpanded : undefined}
       onKeyDown={handleRowKeyDown}
       onClick={(event) => {
         if (!rowIsInteractive) {
@@ -341,6 +340,11 @@ export function ControlRow({
                       <p className="text-sm text-slate-700">{enrichedObjective.reasoning}</p>
                     </div>
                   </div>
+                  {enrichedObjective.evidence_quotes?.map((quote, index) => (
+                    <div key={index} className="mt-3 break-words">
+                      <EvidenceSpecimen quote={quote} />
+                    </div>
+                  ))}
                   {enrichedObjective.gaps && enrichedObjective.gaps.length > 0 && (
                     <div className="mt-2">
                       <p className="text-sm font-medium text-red-700 mb-1">Identified Gaps:</p>

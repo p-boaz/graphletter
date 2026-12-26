@@ -1,73 +1,42 @@
-# Verdicts: the assessment result schema
+# Read an assessment
 
-When Graphletter assesses an evidence document against a control, it produces a structured result at two levels: per **objective** (the individual testable statements that make up a control) and an **overall** roll-up for the control. This document defines every field and explains how to read them.
+Start with the claim you need to check. A rule requiring quarterly access reviews establishes a policy. To determine whether the rule was followed, inspect the accounts in scope, dated decisions and evidence of follow-up. The [payroll example](ACCESS-REVIEW.md) shows how the conclusion changes as records arrive.
 
-The canonical types live in [`lib/ai/assessment-engine.ts`](../lib/ai/assessment-engine.ts); the validated AI output schema is enforced there with Zod.
+## Individual objectives
 
-## The result taxonomy
+An SCF control can have several assessment objectives. Read the explanation for each one before using the overall result.
 
-Every verdict — at both the objective and overall level — is one of four values:
+| Result           | What the finding means                                                          | What to check                                                                  |
+| ---------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `pass`           | The model found sufficient support for this objective in the supplied evidence. | Does the cited text establish the claim for the right scope and period?        |
+| `partial`        | The evidence supports part of the objective.                                    | Which element is missing, and what record would answer it?                     |
+| `fail`           | The current evidence should demonstrate the objective but does not.             | Check for overlooked passages and missing records before changing the control. |
+| `not_applicable` | This class of evidence cannot establish the objective.                          | Confirm that the objective belongs outside this document’s scope.              |
 
-| Result           | Meaning                                                            |
-| ---------------- | ------------------------------------------------------------------ |
-| `pass`           | Evidence clearly and completely demonstrates the objective is met. |
-| `partial`        | Evidence demonstrates the objective is partly met; gaps remain.    |
-| `fail`           | Evidence does not demonstrate the objective is met.                |
-| `not_applicable` | The objective does not apply to this evidence/context.             |
+The [result types](../lib/ai/assess-evidence/types.ts) include the objective identifier, result, confidence, reasoning and evidence quotes. A quote has `text`, `start`, `end` and a description of what it `supports`. In the current assessment contract, the [verifier](../lib/ai/assess-evidence/contract.ts) checks the exact source slice. It can relocate a quote after normalizing whitespace. The returned text is the original slice.
 
-## Objective-level result
+Under the current contract, the [quality check](../lib/ai/assessment-quality.ts) requires one answer per objective, a minimum average confidence, and a verified passage for every pass and partial. A matching passage can still support the wrong inference. The check cannot prove a claim of absence or validate a maturity rationale. The public sample cannot run if the operator disables source verification.
 
-One per assessment objective within the control.
+If the public sample cannot pass its checks, Graphletter withholds the verdict. The review view shows the control objectives and any matched text. It highlights missing answers or quotes. A missing quote means you need to inspect the document. It does not prove the underlying evidence is absent.
 
-```ts
-interface AssessmentResult {
-  objective_id: string; // the SCF assessment-objective id
-  result: "pass" | "fail" | "partial" | "not_applicable";
-  confidence: number; // 0.0–1.0, clamped
-  reasoning: string; // plain-language justification for the verdict
-  gaps?: string[]; // what's missing (populated for fail/partial)
-  recommendations?: string[]; // suggested remediation steps
-}
-```
+## Overall result
 
-- **`reasoning`** is the point of the product: it's the model's explanation, grounded in the evidence, for _why_ it reached the verdict. Read it before trusting the verdict.
-- **`gaps`** and **`recommendations`** are most useful on `fail`/`partial` results.
+The [summary function](../lib/assessments/summary.ts) excludes `not_applicable` from the pass count and denominator.
 
-## Control-level (overall) result
+| Applicable objectives                             | Overall result   |
+| ------------------------------------------------- | ---------------- |
+| None                                              | `not_applicable` |
+| All pass                                          | `pass`           |
+| At least one passes and at least one does not     | `partial`        |
+| None pass, including when every result is partial | `fail`           |
 
-The roll-up across all of a control's objectives.
+For example, one pass, one fail and one inapplicable objective give **1 of 2** and `partial`. The pass percentage describes the applicable objectives in this assessment. It cannot tell you what percentage of a regulation you comply with.
 
-```ts
-interface EvidenceAssessment {
-  evidence_id: string;
-  scf_control_id: string;
-  overall_result: "pass" | "fail" | "partial" | "not_applicable";
-  overall_confidence: number; // mean of objective confidences, 0.0–1.0
-  objective_results: AssessmentResult[];
-  summary: string;
-  recommendations: string[];
-}
-```
+## Confidence, maturity and scope
 
-### How `overall_result` is derived
+- Confidence is the model’s self-report from 0 to 1. A fresh assessment averages all returned objective confidences, including inapplicable objectives. A reused summary can show a score derived from its stored confidence band. A high value gives no measured probability of correctness.
+- A separate model call can suggest a maturity level, rationale and next actions where the control has maturity criteria. Check them against the actual benchmarks. A target gap requires a configured target.
+- The signed-in workflow can reuse older results or provide a basic assessment for a control without objectives. Those outputs can lack objective-level quotes. Check the evidence version, date and scope before relying on earlier findings.
+- The [assessment input](../lib/ai/assess-evidence/utils.ts) has a configurable text limit. Check extraction, omitted pages and relevant images before accepting any claim that something is missing.
 
-The roll-up is deterministic, computed from the objective results (not a second model call):
-
-1. Objectives marked `not_applicable` are excluded from the denominator.
-2. If **no** objectives are applicable → `partial` (nothing could be evaluated).
-3. If **all** applicable objectives `pass` → `pass`.
-4. If any `fail` or `partial` remain → `partial` when partials outnumber fails, otherwise `fail`.
-
-`overall_confidence` is the arithmetic mean of the per-objective `confidence` values.
-
-## How to read `confidence`
-
-`confidence` is a number in **[0.0, 1.0]**, clamped on ingestion. **It is the model's self-reported confidence in its own verdict — not a statistically calibrated probability.**
-
-Treat it as a triage signal, not ground truth:
-
-- **High confidence + `pass`** — likely fine, but spot-check the `reasoning`.
-- **Low confidence (any result)** — prioritize human review; the model is signalling uncertainty.
-- **Do not** sum or average confidences across controls and present the result as an audit-grade coverage percentage. The roll-up math above is a convenience, not an assurance metric.
-
-As with the project overall: these verdicts are a **readiness and gap-analysis aid**, not a substitute for a formal audit or a licensed assessor.
+See the [assessment rubric](ASSESSMENT-RUBRIC.md) for how to challenge findings and [evaluation record](EVAL.md) for what has been measured.

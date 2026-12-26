@@ -1,18 +1,30 @@
 import { expect, test } from "@playwright/test";
+import {
+  assert_no_browser_failures,
+  inspect_console_errors,
+  take_snapshot,
+  trace_failure,
+} from "../helpers/browser-skills";
+import { FRAMEWORK_COUNT, SCF_EDITION } from "../../lib/scf/catalog-stats";
+import { DEMO_TIMEOUT_MS } from "../../lib/demo/demo-registry";
 
 // This spec tests public/signed-out pages and the signed-out nav chrome —
 // clear any stored session so the nav shows Sign in / Sign up links.
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe("landing hero", () => {
-  test("has a primary 'Try it' CTA and a benefit-led H1", async ({ page }) => {
+  test("leads with the local review and keeps the live assessment available", async ({ page }) => {
     await page.goto("/");
     const h1 = page.getByRole("heading", { level: 1 });
     await expect(h1).toContainText(/compliance|evidence|framework/i);
     await expect(h1).not.toHaveText("Graphletter");
     const primary = page.getByTestId("hero-primary-cta");
     await expect(primary).toBeVisible();
-    await expect(primary).toHaveAttribute("href", "/try");
+    await expect(primary).toHaveAttribute("href", "#run-locally");
+    await expect(page.getByRole("link", { name: "Try a live AI assessment" })).toHaveAttribute(
+      "href",
+      "/try"
+    );
   });
 
   test("landing page ends with a CTA above the footer", async ({ page }) => {
@@ -98,7 +110,6 @@ const demoMock = {
   sample: {
     id: "gov-charter",
     label: "Cybersecurity Program Charter",
-    artifactName: "Cybersecurity Program Charter",
     scfControlId: "GOV-01",
   },
   assessment: {
@@ -116,12 +127,13 @@ const demoMock = {
         result: "pass",
         confidence: 0.9,
         reasoning: "Passed",
+        evidence_quotes: [{ text: "The board ratifies the charter.", supports: "Board approval" }],
       },
       {
         scf_ao_id: "GOV-01.A2",
         assessment_objective: "Objective 2",
         result: "fail",
-        confidence: 0.9,
+        confidence: 0.82,
         reasoning: "Failed",
       },
       {
@@ -135,8 +147,14 @@ const demoMock = {
         scf_ao_id: "GOV-01.A4",
         assessment_objective: "Objective 4",
         result: "fail",
-        confidence: 0.9,
+        confidence: 0.82,
         reasoning: "Failed",
+      },
+      {
+        scf_ao_id: "GOV-01.A5",
+        result: "not_applicable",
+        confidence: 0.86,
+        reasoning: "Outside this scope",
       },
     ],
     ai_generated: true,
@@ -160,7 +178,12 @@ test.describe("try-it-out results UI", () => {
     await expect(headline).toContainText("2 of 4");
     await expect(headline).toContainText("PARTIAL");
     await expect(headline).toContainText("50%");
+    await expect(page.locator("blockquote")).toContainText("The board ratifies the charter.");
+    await expect(page.getByRole("button", { name: "Try another document" })).toHaveCount(1);
     await expect(page.getByTestId("demo-results-confidence")).toContainText("86%");
+    await expect(
+      page.getByRole("link", { name: "Compare with the full source document" })
+    ).toHaveAttribute("href", "/samples/sample-cybersecurity-charter.txt");
   });
 
   test("renders exactly one card per control (no duplicate)", async ({ page }) => {
@@ -178,6 +201,182 @@ test.describe("try-it-out results UI", () => {
     const cards = page.getByTestId("assessment-result-card");
     await expect(cards).toHaveCount(1);
   });
+});
+
+test.describe("try-it-out request handling", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/api/try-it-out/demo/quota", (route) =>
+      route.fulfill({ json: { remaining: 2, max: 3 } })
+    );
+  });
+
+  test("does not invent progress and ignores results after stopping", async ({ page }) => {
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/try-it-out/demo", async (route) => {
+      await waiting;
+      await route.fulfill({ json: demoMock });
+    });
+    await page.goto("/try");
+    await page.getByTestId("demo-sample-select").click();
+    await page.getByRole("option", { name: /Cybersecurity Program Charter/ }).click();
+    await page.getByTestId("demo-sample-expand").click();
+    await expect(page.getByTestId("demo-sample-content")).toContainText(/cybersecurity/i);
+    await page.getByTestId("demo-run-button").click();
+    await expect(page.getByTestId("demo-waiting")).toContainText("GOV-01");
+    await expect(page.getByTestId("demo-sample-expand")).toBeVisible();
+    await expect(page.getByRole("progressbar")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "See the instant access review" })).toHaveAttribute(
+      "href",
+      "/#access-review"
+    );
+    await page.getByRole("button", { name: "Stop waiting" }).click();
+    release();
+    await expect(page.getByTestId("demo-sample-select")).toBeVisible();
+    await expect(page.getByTestId("demo-results-headline")).toHaveCount(0);
+  });
+
+  test("times out and offers the instant example even when the server never responds", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/try-it-out/demo", async (route) => {
+      await waiting;
+      await route.abort();
+    });
+    await page.goto("/try");
+    await page.getByTestId("demo-sample-select").click();
+    await page.getByRole("option", { name: /Cybersecurity Program Charter/ }).click();
+    await page.getByTestId("demo-run-button").click();
+    await expect(page.getByTestId("demo-waiting")).toBeVisible();
+    await page.clock.fastForward(DEMO_TIMEOUT_MS + 6000);
+    await expect(page.getByRole("alert").filter({ hasText: "timed out" })).toBeVisible();
+    release();
+    await page.getByRole("link", { name: "See the instant access review" }).click();
+    await expect(page.getByRole("article", { name: "Payroll access review" })).toBeInViewport();
+  });
+
+  test("a withheld verdict shows the questions and source without a grade", async ({
+    page,
+  }, testInfo) => {
+    const observer = inspect_console_errors(page);
+    try {
+      await page.route("**/api/try-it-out/demo", (route) =>
+        route.fulfill({
+          json: {
+            success: false,
+            review: [
+              {
+                id: "GOV-01_A01",
+                question: "Review the charter.",
+                reason: "No matching source quote",
+                excerpts: [],
+              },
+              {
+                id: "GOV-01_A02",
+                question: "Check the date.",
+                reason: null,
+                excerpts: ["The board ratifies the charter."],
+              },
+            ],
+          },
+        })
+      );
+      await page.goto("/try");
+      await page.getByTestId("demo-sample-select").click();
+      await page.getByRole("option", { name: /Cybersecurity Program Charter/ }).click();
+      await page.getByTestId("demo-run-button").click();
+      const view = page.getByTestId("demo-source-review");
+      await expect(view).toContainText("Review needed · GOV-01");
+      await expect(view.getByRole("article").first()).toContainText("No matching source quote");
+      await expect(view.getByRole("blockquote")).toContainText("The board ratifies the charter.");
+      await expect(view.getByRole("link")).toHaveAttribute(
+        "href",
+        "/samples/sample-cybersecurity-charter.txt"
+      );
+      await expect(view).not.toContainText(/confidence|PARTIAL|maturity|[0-9]%/);
+      await expect(page.getByTestId("demo-results-headline")).toHaveCount(0);
+      await view.getByRole("button", { name: "Try another document" }).click();
+      await expect(view).toHaveCount(0);
+      await expect(page.getByTestId("demo-run-button")).toBeDisabled();
+    } finally {
+      observer.stop();
+      await trace_failure(testInfo, observer.getReport());
+      assert_no_browser_failures(observer.getReport());
+    }
+  });
+
+  test("after a service failure the visitor can choose a different sample", async ({ page }) => {
+    await page.route("**/api/try-it-out/demo", (route) =>
+      route.fulfill({ status: 502, json: { error: "Missing source quotes" } })
+    );
+    await page.goto("/try");
+    await page.getByTestId("demo-sample-select").click();
+    await page.getByRole("option", { name: /Cybersecurity Program Charter/ }).click();
+    await page.getByTestId("demo-run-button").click();
+    await expect(page.getByText("Missing source quotes")).toBeVisible();
+    await page.getByRole("button", { name: "Choose a sample" }).click();
+    await expect(page.getByTestId("demo-run-button")).toBeDisabled();
+  });
+});
+
+test("live sample shows its actual source quotes", async ({ page }, testInfo) => {
+  test.skip(
+    process.env.RUN_LIVE_DEMO !== "1",
+    "Explicit opt-in only. Uses the configured provider and one demo run."
+  );
+  test.setTimeout(DEMO_TIMEOUT_MS + 30000);
+  const observer = inspect_console_errors(page);
+  try {
+    await page.goto("/try");
+    await page.getByTestId("demo-sample-select").click();
+    await page.getByRole("option", { name: /Cryptographic Key Management/ }).click();
+    await page.getByTestId("demo-sample-expand").click();
+    const source = await page.getByTestId("demo-sample-content").innerText();
+    const response = page.waitForResponse((r) => r.url().endsWith("/api/try-it-out/demo"), {
+      timeout: DEMO_TIMEOUT_MS + 10000,
+    });
+    await page.getByTestId("demo-run-button").click();
+    const result = await response;
+    expect(result.status()).toBe(200);
+    const data = await result.json();
+    const headline = page.getByTestId("demo-results-headline");
+    if (data.success === false) {
+      expect(data.assessment).toBeUndefined();
+      expect(data.review).toHaveLength(6);
+      const review = page.getByTestId("demo-source-review");
+      await expect(review).toContainText("Review needed · CRY-09");
+      await expect(review.getByRole("article")).toHaveCount(6);
+      await expect(headline).toHaveCount(0);
+      for (const row of data.review) {
+        expect(Object.keys(row).sort()).toEqual(["excerpts", "id", "question", "reason"]);
+        for (const text of row.excerpts) expect(source).toContain(text);
+      }
+    } else {
+      expect(data.success).toBe(true);
+      await expect(headline).toContainText("CRY-09");
+      expect(data.assessment.maturity_assessment).toBeTruthy();
+      expect(data.assessment.objective_results).toHaveLength(6);
+    }
+    const quotes = await page.locator("blockquote").allTextContents();
+    if (data.success) expect(quotes.length).toBeGreaterThan(0);
+    else
+      expect(quotes.length).toBe(
+        data.review.flatMap((r: { excerpts: string[] }) => r.excerpts).length
+      );
+    for (const quote of quotes) expect(source).toContain(quote.slice(1, -1));
+    await take_snapshot(page, testInfo, "live-demo");
+  } finally {
+    observer.stop();
+    await trace_failure(testInfo, observer.getReport());
+    assert_no_browser_failures(observer.getReport());
+  }
 });
 
 test.describe("try-it-out intro + quota", () => {
@@ -283,4 +482,41 @@ test("per-page titles are distinct", async ({ page }) => {
     titles.push(await page.title());
   }
   expect(new Set(titles).size).toBe(titles.length);
+});
+
+test("public disclosures agree about stored uploads and provider access", async ({
+  page,
+}, testInfo) => {
+  const observer = inspect_console_errors(page);
+  try {
+    const explanations: string[] = [];
+    for (const path of ["/privacy", "/security"]) {
+      await page.goto(path);
+      const section = page.getByTestId("evidence-handling");
+      await expect(section).toBeVisible();
+      await expect(section).toContainText("Files remain in storage after assessment");
+      await expect(section).toContainText("extracted text or the image itself");
+      await expect(section).toContainText("pnpm review:access");
+      await expect(page.locator("body")).not.toContainText(
+        /never your raw files|aren't retained|not kept beyond/i
+      );
+      explanations.push(await section.innerText());
+    }
+    expect(explanations[0]).toEqual(explanations[1]);
+    await page.goto("/docs");
+    await expect(page.getByRole("link", { name: "payroll access review" })).toHaveAttribute(
+      "href",
+      "/#access-review"
+    );
+    await expect(page.locator("body")).toContainText("SCF " + SCF_EDITION);
+    await expect(page.locator("body")).toContainText("This number does not measure accuracy.");
+    await page.goto("/research");
+    await expect(page.getByTestId("research-topic-control-graph-modeling")).toContainText(
+      `SCF ${SCF_EDITION} for ${FRAMEWORK_COUNT} supported frameworks`
+    );
+  } finally {
+    observer.stop();
+    await trace_failure(testInfo, observer.getReport());
+    assert_no_browser_failures(observer.getReport());
+  }
 });

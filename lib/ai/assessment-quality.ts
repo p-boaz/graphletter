@@ -5,12 +5,11 @@ export interface ObjectiveAssessmentQualityInput {
   evidence_quotes?: unknown[];
 }
 
-const MIN_OBJECTIVE_COVERAGE = 0.6;
 const MIN_AVERAGE_CONFIDENCE = 0.35;
 
 export function validateObjectiveAssessmentQuality(
   objectiveResults: ObjectiveAssessmentQualityInput[],
-  totalObjectives: number
+  objectives: readonly { id: string }[]
 ): { isValid: boolean; reason?: string } {
   if (!objectiveResults.length) {
     return {
@@ -19,16 +18,16 @@ export function validateObjectiveAssessmentQuality(
     };
   }
 
-  if (totalObjectives <= 0) {
-    return { isValid: true };
+  const expected = new Set(objectives.map(({ id }) => id));
+  const ids = new Set(objectiveResults.map((result) => result.objective_id));
+  if (ids.size !== objectiveResults.length || [...ids].some((id) => !expected.has(id))) {
+    return { isValid: false, reason: "Duplicate or unknown objective ID" };
   }
-
-  const uniqueObjectiveIds = new Set(objectiveResults.map((result) => result.objective_id));
-  const coverage = uniqueObjectiveIds.size / totalObjectives;
-  if (coverage < MIN_OBJECTIVE_COVERAGE) {
+  // A control must never pass because the model skipped a difficult objective.
+  if (ids.size !== expected.size) {
     return {
       isValid: false,
-      reason: `Objective coverage too low (${Math.round(coverage * 100)}%)`,
+      reason: `Incomplete objective coverage (${ids.size} of ${expected.size})`,
     };
   }
 

@@ -157,6 +157,8 @@ export async function generateObjectWithRetry(
 ): Promise<Awaited<ReturnType<typeof generateObject>>> {
   const provider = COMPLIANCE_AI_CONFIG.controlMapping.provider;
 
+  logContext.abortSignal?.throwIfAborted();
+  if (logContext.singleAttempt) return logContext.singleAttempt(params);
   // Circuit breaker check — fail-open if health table unreachable
   const { allowed } = await checkCircuitBreaker(provider);
   if (!allowed) {
@@ -166,17 +168,20 @@ export async function generateObjectWithRetry(
   let lastError: unknown;
 
   for (let attempt = 1; attempt <= MAX_AI_CALL_ATTEMPTS; attempt += 1) {
+    logContext.abortSignal?.throwIfAborted();
     const startedAtMs = Date.now();
 
     try {
       const result = await withTimeout(
-        generateObject(params),
+        generateObject({ ...params, abortSignal: logContext.abortSignal }),
         AI_CALL_TIMEOUT_MS,
         `AI call timed out in ${call}`
       );
       await recordSuccess(provider);
       return result;
     } catch (error) {
+      // Client cancellations and demo deadlines must not trip provider health or retry.
+      logContext.abortSignal?.throwIfAborted();
       lastError = error;
       const timeoutError = isTimeoutError(error);
       const errorMessage = error instanceof Error ? error.message : "Unknown AI call failure";

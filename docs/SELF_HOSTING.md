@@ -1,6 +1,8 @@
 # Deploy your own Graphletter
 
-A step-by-step path from a fresh clone to a running instance on infrastructure you control. Your evidence documents never leave it.
+The web application stores files, extracted text and results in your Supabase project. A hosted AI provider can receive text and images. Check provider selection, fallback settings and retention before processing sensitive data. OpenAI assessment calls can request a 24-hour prompt cache. A local assessment model alone does not make every AI feature local.
+
+For a file-only workflow, [check an access review](./ACCESS-REVIEW.md) without starting a server or configuring any provider.
 
 If anything here is unclear or out of date, please [open an issue](https://github.com/p-boaz/graphletter/issues) — keeping this guide accurate is itself a welcome contribution.
 

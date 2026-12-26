@@ -1,0 +1,67 @@
+[
+  {
+    "slug": "password-standard",
+    "erl": "E-IAM-13",
+    "controls": ["IAC-02"],
+    "sha256": "528eb0ca02bae4afd934efb740ce37e9effef3e18721ecd27911e373bed57af1"
+  },
+  {
+    "slug": "data-classification-standard",
+    "erl": "E-DCH-01",
+    "controls": ["AST-04.1", "DCH-02"],
+    "sha256": "2a086214374cbf2c551755c6da29835bb16567ec70220c697b3faab49f4a858c"
+  },
+  {
+    "slug": "access-reviews",
+    "erl": "E-IAM-01",
+    "controls": ["IAC-17"],
+    "sha256": "803fcf2452d132571ce97654dd8b166a700c2ae1273a5d187fb3b4d431f15db7"
+  },
+  {
+    "slug": "security-incident-response",
+    "erl": "E-IRO-01",
+    "controls": ["IRO-01", "IRO-02.4"],
+    "sha256": "4dab4536d63ebf7a975995ede4be3ed45bb482d7595c678d3a6ce1f3f8371622"
+  },
+  {
+    "slug": "records-retention-deletion",
+    "erl": "E-AST-11",
+    "controls": ["DCH-18", "MON-10", "PRI-05"],
+    "sha256": "55e1d92e3cd26200c2fd64c3b28968d2f5fa151b53d3ef182203f399dbc00be5"
+  },
+  {
+    "slug": "business-impact-analysis",
+    "erl": "E-CHG-01",
+    "controls": ["RSK-08", "TDA-06.1"],
+    "sha256": "fb8923866d818782b4bcc8abe8ac354bc278e1e430d6985f2d94e2b27e49b39d",
+    "url": "https://gitlab.com/gitlab-com/content-sites/handbook/-/raw/3648f36ca0cbccf725678428a8d1e6a5fb123053/content/handbook/security/security-assurance/security-risk/storm-program/business-impact-analysis.md"
+  },
+  {
+    "slug": "cryptographic-standard",
+    "erl": "E-CRY-01",
+    "controls": ["CRY-03", "CRY-04", "CRY-05"],
+    "sha256": "88f586985934dce6f954e8fa584370af9615577e95bb1df46cea2e6677cb9b73",
+    "url": "https://gitlab.com/gitlab-com/content-sites/handbook/-/raw/3648f36ca0cbccf725678428a8d1e6a5fb123053/content/handbook/security/policies_and_standards/cryptographic-standard.md"
+  },
+  {
+    "slug": "software-development-lifecycle-standard",
+    "erl": "E-PRM-03",
+    "controls": ["PRM-05", "PRM-07"],
+    "sha256": "c6c1a74d0a456ab48cd35735ff567e2ef9ced46eeeb14abb4dccf5659c2c2a39",
+    "url": "https://gitlab.com/gitlab-com/content-sites/handbook/-/raw/3648f36ca0cbccf725678428a8d1e6a5fb123053/content/handbook/security/policies_and_standards/software-development-lifecycle-standard.md"
+  },
+  {
+    "slug": "third-party-risk-management",
+    "erl": "E-TPM-03",
+    "controls": ["TPM-04.1", "TPM-08"],
+    "sha256": "5587520c8d1e85c79fceb178f7c238d1c82f282a8022bc204bd5f0ecce65d58e",
+    "url": "https://gitlab.com/gitlab-com/content-sites/handbook/-/raw/3648f36ca0cbccf725678428a8d1e6a5fb123053/content/handbook/security/security-assurance/security-risk/third-party-risk-management.md"
+  },
+  {
+    "slug": "acceptable-use-policy",
+    "erl": "E-HRS-22",
+    "controls": ["HRS-05.1", "HRS-05.3"],
+    "sha256": "31811c955c6a36c1e4cd1af4328bf3c1e40a5687082c3bea9521151c24bd0ba3",
+    "url": "https://gitlab.com/gitlab-com/content-sites/handbook/-/raw/3648f36ca0cbccf725678428a8d1e6a5fb123053/content/handbook/people-group/acceptable-use-policy.md"
+  }
+]

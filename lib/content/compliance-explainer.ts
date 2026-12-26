@@ -52,7 +52,7 @@ export interface AnalysisLayer {
 }
 
 export const explainerIntro =
-  "Graphletter turns uploaded evidence into structured compliance decisions by mapping content to SCF controls, testing against assessment objectives, and surfacing clear coverage and gaps.";
+  "Graphletter helps you check evidence against the Secure Controls Framework (SCF). A reviewer decides which findings the evidence supports.";
 
 export const workflowSteps: WorkflowStep[] = [
   {
@@ -67,7 +67,7 @@ export const workflowSteps: WorkflowStep[] = [
     id: "extract",
     title: "Extract evidence signals",
     whatHappens:
-      "Graphletter reads your file and keeps track of where every statement came from, so findings can quote your document back to you.",
+      "Graphletter extracts text where available and checks quoted passages against that text.",
     whyItMatters:
       "Reliable reading of your document is the foundation for every assessment and coverage result.",
     whereToFind: "Assessment progress and evidence history",
@@ -87,7 +87,7 @@ export const workflowSteps: WorkflowStep[] = [
     whatHappens:
       "AI evaluates each SCF assessment objective and returns pass, partial, fail, or not applicable with confidence and reasoning.",
     whyItMatters:
-      "Objective-by-objective reasoning makes control interpretation auditable instead of subjective.",
+      "You can check each explanation and challenge a finding without accepting the whole assessment.",
     whereToFind: "Assessment Results and assessment review output",
   },
   {
@@ -253,7 +253,7 @@ export const glossaryTerms: GlossaryTerm[] = [
     term: "Assessment Procedure",
     plainDefinition: "The expected method for checking whether an objective is met.",
     graphletterDefinition:
-      "Used as structured guidance for how evidence should be interpreted during objective evaluation.",
+      "Graphletter includes the procedure when the control catalog supplies one.",
     whereToFind: "Assessment objective data in API and detailed records",
   },
   {
@@ -262,7 +262,7 @@ export const glossaryTerms: GlossaryTerm[] = [
     plainDefinition:
       "The condition or outcome that should be observable when a control is implemented correctly.",
     graphletterDefinition:
-      "Compared against evidence claims to determine objective-level pass, partial, or fail outcomes.",
+      "Graphletter includes the expected results when the control catalog supplies them.",
     whereToFind: "Assessment objective records and outputs",
   },
   {
@@ -285,9 +285,9 @@ export const glossaryTerms: GlossaryTerm[] = [
   {
     id: "confidence-score",
     term: "Confidence Score",
-    plainDefinition:
-      "An estimate of how strongly the current evidence supports an assessment result.",
-    graphletterDefinition: "Used to flag weaker conclusions even when a control appears to pass.",
+    plainDefinition: "The model’s own estimate of confidence in its finding.",
+    graphletterDefinition:
+      "Check the source even when confidence is high. This number does not measure accuracy.",
     whereToFind: "Assessment output, analytics, report exports",
   },
   {
@@ -313,7 +313,7 @@ export const resultGuidance: ResultGuidance[] = [
   {
     status: "pass",
     meaning: "Evidence clearly supports the objective or control requirement.",
-    nextAction: "Keep evidence current and improve documentation quality if confidence is low.",
+    nextAction: "Check the cited text and confirm whether the records show the control operating.",
   },
   {
     status: "partial",
@@ -324,12 +324,11 @@ export const resultGuidance: ResultGuidance[] = [
   {
     status: "fail",
     meaning: "Current evidence does not demonstrate the requirement is met.",
-    nextAction:
-      "Prioritize remediation, then upload stronger evidence mapped to the same controls.",
+    nextAction: "Check for evidence the model missed before deciding what to fix.",
   },
   {
     status: "not_applicable",
-    meaning: "The objective does not apply to the provided evidence or current context.",
+    meaning: "This type of evidence cannot demonstrate the objective.",
     nextAction: "Validate applicability assumptions and attach context for audit traceability.",
   },
 ];

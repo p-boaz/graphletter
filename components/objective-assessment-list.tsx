@@ -31,7 +31,7 @@ interface ObjectiveAssessmentListProps {
   emptyMessage?: string;
 }
 
-function EvidenceSpecimen({ quote }: { quote: EvidenceQuote }) {
+export function EvidenceSpecimen({ quote }: { quote: EvidenceQuote }) {
   const caption = quote.supports?.trim() || "Evidence excerpt";
 
   return (

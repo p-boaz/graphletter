@@ -76,34 +76,28 @@ pnpm seed                   # writes controls + risks/threats/maturity/ERL/AO/CE
 pnpm seed:verify            # asserts every table's row count is within ±1 %
 ```
 
-`pnpm seed` is idempotent: running it again wipes the seed-owned rows and re-inserts them.
+Use a fresh database for initial setup. The seed scripts delete and replace reference rows. Existing assessments, evidence and gap records can block those deletes.
 
-## Upgrading SCF version (or: nuke & repave)
+## Upgrading the SCF edition
 
-When a new SCF release lands, the canonical procedure is:
+The website shows the edition Graphletter has imported. A new upstream release does not change the catalog. The SCF supplies the cross-framework mappings. An update can change the meaning of a finding, even when the document has stayed the same.
 
-1. Vendor the new XLSX and re-run `pnpm extract:scf` (Phase 1 flow).
-2. Take a Supabase point-in-time snapshot of any database you care about.
-3. Run `pnpm seed:reset`. The orchestrator:
-   - loads `.env.local` (override with `--env-file <path>`),
-   - prints the wipe plan and asks you to type `wipe <project-hostname>` to confirm
-     (skip with `--yes` for unattended runs; `--dry-run` exits before any writes),
-   - shells out to `psql "$DATABASE_URL" -f scripts/wipe-scf-data.sql`,
-   - re-runs `pnpm seed` and then `pnpm seed:verify`.
+1. Record the upstream workbook, version, checksum and sheet names in [the provenance file](data/PROVENANCE.json). Run `pnpm extract:scf` and `pnpm verify:scf-extraction`. Inspect the changes to controls, objectives and maturity criteria.
+2. Run `pnpm manifest:generate`. Review new, removed and renamed columns against the workbook. Record reviewed changes in [the overrides](data/framework-manifest.overrides.json), then regenerate and run `pnpm manifest:check`. Only expose frameworks approved for display.
+3. Rehearse in a fresh local database. Run `pnpm seed`. Check representative identifiers and mappings against the workbook, including renamed frameworks. Inspect count changes before accepting a new baseline with `pnpm seed:snapshot`. Run `pnpm seed:verify` and the framework tests. The [catalog statistics](lib/scf/catalog-stats.ts) use this snapshot.
+4. Before a hosted change, identify every dependent table and test backup and restore. **Stop if a reset would delete records you must preserve.** Use a separate data migration that preserves those records and their original assessment context. Keep the old catalog available until you can verify the change.
+5. After importing, refresh the crosswalk with `SELECT refresh_framework_crosswalk();` in the destination database. Check the edition, supported count and sample mappings through the application. Explain changed coverage and identify any earlier findings that need review.
 
-The wipe SQL is also dashboard-pasteable — open Supabase Dashboard → SQL Editor
-and paste `scripts/wipe-scf-data.sql` if you don't have `psql` locally.
+### Resetting a disposable database
 
-If the wipe succeeds but seed/verify fails, just re-run `pnpm seed:reset` —
-`TRUNCATE … RESTART IDENTITY` makes the wipe idempotent and the seeders are
-already idempotent.
+`pnpm seed:reset --dry-run` prints the target and plan. Confirm that the database URL and Supabase project identify the same disposable database. `pnpm seed:reset` asks for the hostname, executes [the wipe script](scripts/wipe-scf-data.sql), seeds and verifies the counts. The wipe uses cascading truncation. **It can erase evidence and assessments.** A failed seed does not undo that wipe.
 
 ## What's inside
 
 | Script                       | What it does                                                                                                          |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `pnpm seed`                  | Orchestrator. Runs core SCF write + legacy importer + 3 new seeders.                                                  |
-| `pnpm seed:reset`            | Wipe + reseed + verify. The standard "upgrade SCF version" path. Requires `DATABASE_URL` and typed confirmation.      |
+| `pnpm seed:reset`            | Wipe, reseed and verify a disposable database. Requires `DATABASE_URL`.                                               |
 | `pnpm seed:verify`           | Asserts every table is within ±1 % of `data/seed/expected_row_counts.json`.                                           |
 | `pnpm seed:snapshot`         | One-shot. Captures the current row counts to the snapshot JSON. Only used when re-baselining (e.g. SCF version bump). |
 | `pnpm verify:scf-extraction` | Asserts every CSV matches a fresh extraction from the vendored XLSX (license posture check).                          |
@@ -112,27 +106,18 @@ already idempotent.
 
 - `seed-all` refuses to run if `NEXT_PUBLIC_SUPABASE_URL` points at production (gbnxwsntyzyrpwmjaaqa)
   unless `ALLOW_PROD_SEED=1` is set. Only `pnpm seed:reset` sets that flag, and only after the
-  operator has typed the hostname confirmation token.
+  operator confirms the target or supplies `--yes`.
 - The service-role key is read from env only; it is NEVER committed.
-- Seed writes are scoped to `scf_version='2026.2' AND import_id IS NULL` to leave any app-uploaded
-  rows alone — but `pnpm seed:reset` deliberately wipes everything, since `TRUNCATE … CASCADE`
-  recursively clears any customer rows that FK into `scf_*` tables. Always take a Supabase
-  point-in-time snapshot before running `seed:reset` against a database that holds real data.
+- A reset clears every table reached by the cascading wipe, including dependent customer records. Review the plan before any reset.
 
 ## Troubleshooting
 
 - **"Missing NEXT_PUBLIC_SUPABASE_URL"** — set the env or source the right `.env*` file.
-- **`pnpm seed:verify` reports mismatches** — re-run `pnpm seed`; the seeders are idempotent. If a
-  mismatch persists, check `supabase/migrations/` is in sync (`pnpm dlx supabase db push`).
+- **`pnpm seed:verify` reports mismatches** — check the edition, migrations, seed logs and snapshot in the local rehearsal before changing any rows.
 - **Local ports refuse connections after Colima starts** — run `colima stop`, then repeat the
   `colima start` command above. Colima recreates its host port forwarders on startup.
 - **Vector cannot mount the Docker socket under Colima** — start with `--exclude vector`. Local
   database, Auth, REST, Storage, Studio, and application testing do not require it.
 - **"refusing to run against the production graphletter Supabase project"** — you pointed at prod
-  by accident. Switch env files. (If you genuinely intend to reseed prod, use `pnpm seed:reset` —
-  it sets `ALLOW_PROD_SEED=1` only after a hostname-confirmation prompt.)
-- **`pnpm seed:reset` says "stdin is not a TTY"** — re-run with `--yes` for unattended execution
-  (CI, piped invocations).
-- **`psql: command not found`** — install via `brew install libpq && brew link --force libpq`, or
-  open Supabase Dashboard → SQL Editor and paste `scripts/wipe-scf-data.sql` manually, then re-run
-  `pnpm seed && pnpm seed:verify`.
+  by accident. Switch to your local environment file and check the target before continuing.
+- **`pnpm seed:reset` says "stdin is not a TTY"** — use an interactive terminal to confirm the disposable target.

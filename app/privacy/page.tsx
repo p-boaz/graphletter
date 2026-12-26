@@ -1,3 +1,4 @@
+import { EvidenceHandling } from "@/components/evidence-handling";
 import type { Metadata } from "next";
 import { Footer } from "@/components/footer";
 import { Navigation } from "@/components/navigation";
@@ -21,17 +22,13 @@ export default function PrivacyPage() {
           </span>
         </div>
         <p className="mt-4 text-slate-600">
-          Last updated: 2026-05-09. This is a working draft and not yet reviewed legal text.
+          Updated December 26, 2026. This draft awaits legal review.
         </p>
         <section className="prose prose-slate mt-8 max-w-3xl">
-          <p>
-            Graphletter processes documents you upload solely to produce the compliance assessment
-            you request. Documents are stored in Supabase storage with bucket policies that scope
-            access to the owning user&apos;s evidence path.
-          </p>
+          <EvidenceHandling />
           <h2>What we collect</h2>
           <ul>
-            <li>Account information: name, email, organization.</li>
+            <li>Account details such as name, email address and organization.</li>
             <li>Evidence documents you upload and the AI assessments generated from them.</li>
             <li>Operational telemetry needed to secure the service and investigate failures.</li>
           </ul>
@@ -41,11 +38,11 @@ export default function PrivacyPage() {
             <li>We do not sell your data.</li>
           </ul>
           <p>
-            Questions? Open an issue on{" "}
+            For general questions, open an issue on{" "}
             <a href={`${GITHUB_URL}/issues`} target="_blank" rel="noopener noreferrer">
               GitHub
             </a>
-            .
+            . Keep private information out of public issues.
           </p>
         </section>
       </main>

@@ -88,6 +88,7 @@ export async function checkCircuitBreaker(provider: string): Promise<{ allowed: 
  * Record a successful AI call. Resets the failure counter.
  */
 export async function recordSuccess(provider: string): Promise<void> {
+  if (testOverride !== null) return;
   try {
     await (await getSupabaseAdmin()).from("ai_provider_health").upsert(
       {
@@ -110,6 +111,7 @@ export async function recordSuccess(provider: string): Promise<void> {
  * Record a failed AI call. Increments the counter and trips if threshold reached.
  */
 export async function recordFailure(provider: string): Promise<void> {
+  if (testOverride !== null) return;
   try {
     // Fetch current state
     const { data } = await (await getSupabaseAdmin())

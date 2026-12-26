@@ -299,3 +299,37 @@ test("verifiedEvidenceSpans: relocates whitespace-only offset drift to exact can
     },
   ]);
 });
+
+test("a cancelled demo does not retry or count as a provider failure", async () => {
+  const controller = new AbortController();
+  const model = mockObjectModel([]);
+  model.doGenerate = async ({ abortSignal }) => {
+    assert.ok(abortSignal);
+    controller.abort(new Error("demo deadline"));
+    abortSignal.throwIfAborted();
+    throw new Error("signal not propagated");
+  };
+  const generate = test.mock.method(model, "doGenerate");
+  setCircuitBreakerOverrideForTesting({ allowed: true });
+  try {
+    await assert.rejects(
+      generateObjectWithRetry(
+        makeParams(model),
+        { ...LOG_CONTEXT, abortSignal: controller.signal },
+        "assessAgainstObjectives"
+      ),
+      /demo deadline/
+    );
+    assert.equal(generate.mock.callCount(), 1);
+  } finally {
+    generate.mock.restore();
+    setCircuitBreakerOverrideForTesting(null);
+  }
+});
+
+test("a whitespace-only source match cannot support a positive result", () => {
+  assert.deepEqual(
+    verifiedEvidenceSpans("x  y", [{ start: 1, end: 3, text: "  ", supports: "blank" }]),
+    []
+  );
+});

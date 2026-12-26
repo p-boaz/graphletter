@@ -1,6 +1,20 @@
 # Contributing to Graphletter
 
-Thanks for considering a contribution.
+## Start with evidence
+
+You can contribute without configuring a database or paying for model calls. Try the [local payroll review](docs/ACCESS-REVIEW.md) and explain a case that the current check misses. For example, a person might retain the same privilege through a second role. Describe how to identify both access paths in an export.
+
+For an assessment disagreement, include the control and objective, the smallest public or synthetic example, the decision you expect and the passage that supports it. For a claim of missing evidence, point to the passage the assessment overlooked. Explain what additional record would change the conclusion.
+
+Keep actual exports, customer documents, local worksheets, credentials and private ticket details out of issues and commits. See the [review rubric](docs/ASSESSMENT-RUBRIC.md) for the distinction between a quote match and a supported conclusion.
+
+Run the local checks for these examples with
+
+```sh
+node --import tsx --test lib/access-review.test.ts tests/assessment-eval.test.ts
+```
+
+The tests use synthetic records and simulated model replies. A paid evaluation is a separate, explicit step.
 
 ## How to contribute
 

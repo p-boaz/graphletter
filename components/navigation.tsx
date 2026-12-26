@@ -83,21 +83,21 @@ export function Navigation() {
       className="sticky top-0 z-50 w-full border-slate-200/80 border-b bg-white/95 backdrop-blur-sm supports-[backdrop-filter]:bg-white/90"
     >
       <div className="ft-container py-2">
-        <div className="ft-card flex h-20 items-center justify-between rounded-2xl border-2 border-ft-pink bg-white/90 px-6 shadow-lg backdrop-blur-md">
+        <div className="flex h-12 items-center justify-between sm:h-16">
           {/* Logo and Brand */}
-          <div className="flex items-center space-x-4">
-            <Link href="/" className="flex items-center space-x-3" data-testid="nav-logo">
-              <div className="flex h-20 w-20 items-center justify-center">
+          <div className="flex items-center sm:gap-4">
+            <Link href="/" className="flex items-center sm:gap-1" data-testid="nav-logo">
+              <div className="-ml-2 flex size-12 items-center justify-center sm:-ml-4 sm:size-16">
                 <Image
                   src="/logo.svg"
                   alt="Graphletter Logo"
                   width={80}
                   height={80}
                   priority
-                  className="h-20 w-20"
+                  className="size-full"
                 />
               </div>
-              <span className="ft-serif text-2xl font-bold tracking-tight text-ft-black">
+              <span className="ft-serif text-xl font-bold tracking-tight text-ft-black sm:text-2xl">
                 Graphletter
               </span>
             </Link>
@@ -127,7 +127,7 @@ export function Navigation() {
           </nav>
 
           {/* User Menu */}
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center sm:gap-4">
             {showAuthLoadingState ? (
               <div className="h-8 w-8 animate-pulse rounded-full bg-slate-200" />
             ) : user ? (

@@ -44,6 +44,7 @@ export function buildAssessmentPromptCacheKey(input: { evidenceContentHash: stri
 
 export function verifiedEvidenceSpans(document: string, spans: EvidenceSpan[]): EvidenceSpan[] {
   return spans.flatMap((span) => {
+    if (!span.text.trim()) return [];
     if (
       span.start < span.end &&
       span.end <= document.length &&

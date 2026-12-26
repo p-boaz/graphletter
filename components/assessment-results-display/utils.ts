@@ -1,20 +1,5 @@
 import type { ControlGroup, ControlObjective, UnifiedAssessmentResult } from "./types";
 
-export function getControlOverallResult(objectives: ControlObjective[]) {
-  if (objectives.length === 0) return "not_applicable";
-
-  const results = objectives.map((obj) => obj.result);
-  if (results.every((r) => r === "pass")) return "pass";
-  if (results.every((r) => r === "fail")) return "fail";
-  if (results.some((r) => r === "pass")) return "partial";
-  return "fail";
-}
-
-export function getControlOverallConfidence(objectives: ControlObjective[]) {
-  if (objectives.length === 0) return 0;
-  return objectives.reduce((sum, obj) => sum + obj.confidence, 0) / objectives.length;
-}
-
 export function getTopGapAndRecommendation(objectives: ControlObjective[]) {
   let topGap: string | null = null;
   let topRecommendation: string | null = null;

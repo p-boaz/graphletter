@@ -1,32 +1,22 @@
+import type { Metadata } from "next";
+import { EvidenceHandling } from "@/components/evidence-handling";
 import { Footer } from "@/components/footer";
 import { Navigation } from "@/components/navigation";
+import { pageTitle } from "@/lib/seo/page-title";
+
+export const metadata: Metadata = { title: pageTitle("Security") };
 
 export default function SecurityPage() {
   const practices = [
     {
-      title: "Encryption",
+      title: "Access to uploads",
       description:
-        "All data encrypted in transit (TLS 1.3) and at rest (AES-256). Database connections use SSL.",
-    },
-    {
-      title: "Data Isolation",
-      description:
-        "Your organization's data is isolated from every other tenant at the database layer (Postgres row-level security). Users can only access their own data.",
-    },
-    {
-      title: "Documents Aren't Retained",
-      description:
-        "Uploaded documents are processed in short-lived compute and not kept beyond the assessment. AI providers receive only extracted text, never your raw files.",
-    },
-    {
-      title: "Authentication",
-      description:
-        "Sign in with Google or GitHub. Every protected page and API call re-verifies your identity on the server.",
+        "Graphletter uses Supabase authentication and storage policies to restrict access to evidence. Self-hosted operators configure their own database and storage permissions.",
     },
     {
       title: "Vulnerability Disclosure",
       description:
-        "Report security issues following SECURITY.md. We acknowledge reports within 48 hours.",
+        "Please send security reports privately. We aim to acknowledge each report within 48 hours.",
     },
   ];
 
@@ -48,6 +38,7 @@ export default function SecurityPage() {
       <section className="py-20">
         <div className="ft-container">
           <div className="max-w-3xl space-y-8">
+            <EvidenceHandling />
             {practices.map((p) => (
               <div key={p.title} className="space-y-2 pb-8 border-b border-slate-100 last:border-0">
                 <h2 className="ft-serif font-bold text-lg text-ft-black">{p.title}</h2>

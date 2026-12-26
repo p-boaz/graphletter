@@ -109,6 +109,8 @@ if (
     },
     10 * 60 * 1000
   );
+  // Housekeeping should not keep a request worker or a CLI process alive.
+  globalRateLimitState.__fixedWindowRateLimitCleanupInterval__.unref?.();
 }
 
 export function checkFixedWindowRateLimit(
