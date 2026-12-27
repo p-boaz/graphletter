@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { FORMER_ACCOUNTS_URL, workspaceEnabled } from "@/lib/config/deployment";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function AuthCallbackPage({
@@ -6,6 +7,7 @@ export default async function AuthCallbackPage({
 }: {
   searchParams: Promise<{ code?: string }>;
 }) {
+  if (!workspaceEnabled()) redirect(FORMER_ACCOUNTS_URL);
   const { code } = await searchParams;
 
   if (code) {

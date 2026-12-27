@@ -1,6 +1,6 @@
 # Graphletter
 
-Graphletter helps compliance teams check what their evidence supports and what still needs review. Compare access records locally, or use the web application to assess documents against the [Secure Controls Framework (SCF)](https://securecontrolsframework.com/).
+Graphletter helps compliance teams check what their evidence supports and what still needs review. Compare access records locally, or [host a workspace](docs/SELF_HOSTING.md) to assess documents against the [Secure Controls Framework (SCF)](https://securecontrolsframework.com/).
 
 [Walk through a payroll review](https://www.graphletter.com/#access-review) · [Try a live document assessment](https://www.graphletter.com/try) · [Evaluation results and limits](docs/EVAL.md)
 
@@ -35,13 +35,15 @@ The command reports exceptions and leaves permissions unchanged. A reviewer must
 
 ## What can a document establish?
 
-The [web application](https://www.graphletter.com/try) uses an AI model to compare evidence with individual control objectives. It checks quoted passages against the supplied text and shows its reasoning for review. A policy can establish the requirement for quarterly access reviews. To assess whether a review happened, ask for the population, dated decisions and follow-up records.
+The [public demo](https://www.graphletter.com/try) compares a sample document with individual control objectives. It checks quoted passages against the supplied text and shows its reasoning for review. A policy can establish the requirement for quarterly access reviews. To assess whether a review happened, ask for the population, dated decisions and follow-up records.
 
 - [Read a finding](docs/VERDICTS.md). Check the source passage, the conclusion and the limits of the evidence separately.
 - [Inspect the evaluation](docs/EVAL.md). Published classification scores measure document selection. Assessment quality still needs human reference decisions.
 - [Review the mappings](SEEDING.md). The SCF supplies the links between controls and frameworks. A shared mapping alone cannot establish compliance with another standard.
 
-The local file check and the web assessment are separate workflows. The local check never sends your files to a server. The web application stores uploads and assessment results in Supabase. A configured AI provider can receive extracted text or images. Read the [self-hosting guide](docs/SELF_HOSTING.md) and [provider settings](docs/AI_PROVIDERS.md) before uploading sensitive material.
+Graphletter.com offers samples and a framework catalog. Hosted accounts and private uploads have closed. [Former account holders can request access or deletion privately](https://www.graphletter.com/privacy#former-accounts).
+
+The local access check keeps files on your computer. A self-hosted workspace stores uploads and assessment results in your Supabase project. A configured AI provider can receive extracted text or images. Read the [self-hosting guide](docs/SELF_HOSTING.md) and [provider settings](docs/AI_PROVIDERS.md) before uploading sensitive material.
 
 ## Develop and contribute
 

@@ -7,13 +7,12 @@ export function EvidenceHandling() {
         files on your computer. It sends no records to Graphletter or an AI provider.
       </p>
       <p>
-        <strong>Public demo.</strong> The live demo sends a sample supplied by Graphletter to an AI
-        provider. You can also read the payroll example without starting an assessment.
+        <strong>Public demo.</strong> Graphletter.com accepts only the supplied samples. The live
+        demo sends the selected sample to an AI provider. The payroll example runs without AI.
       </p>
       <p>
-        <strong>Signed-in uploads.</strong> Graphletter stores uploaded files, extracted text and
-        assessment results in Supabase. Files remain in storage after assessment so you can review
-        them later.
+        <strong>Self-hosted workspaces.</strong> Your operator’s Supabase project stores uploaded
+        files, extracted text and assessment results. Files remain in storage after assessment.
       </p>
       <p>
         <strong>AI processing.</strong> The configured provider can receive extracted text or the

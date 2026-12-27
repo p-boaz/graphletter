@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getApiRateLimitConfig } from "@/lib/api/rate-limit-config";
+import { FORMER_ACCOUNTS_URL, workspaceEnabled } from "@/lib/config/deployment";
 import {
   checkFixedWindowRateLimit,
   createRateLimitHeaders,
@@ -8,6 +9,24 @@ import {
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (!workspaceEnabled()) {
+    const read = request.method === "GET" || request.method === "HEAD";
+    const path = pathname.replace(/\/$/, "");
+    if (read && path !== "/api" && !path.startsWith("/api/")) {
+      // A bookmark may contain a callback code or an email. Drop the entire query.
+      return NextResponse.redirect(new URL(FORMER_ACCOUNTS_URL, request.url), 303);
+    }
+    const catalog =
+      /^\/api\/scf\/(erl|evidence-requests|stats|(assessment-objectives|controls|frameworks)(\/[^/]+)?)$/;
+    const publicRead = read && (path === "/api/try-it-out/demo/quota" || catalog.test(path));
+    const sample = request.method === "POST" && path === "/api/try-it-out/demo";
+    if (!publicRead && !sample) {
+      return NextResponse.json(
+        { error: "Hosted workspaces have closed.", details: FORMER_ACCOUNTS_URL },
+        { status: 410, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+  }
   const config = getApiRateLimitConfig(pathname, request.method);
 
   if (!config) {
@@ -39,5 +58,8 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/:path*"],
+  matcher: [
+    "/api/:path*",
+    "/:section(admin|assessments|auth|dashboard|evidence|profile|reports)/:path*",
+  ],
 };

@@ -7,9 +7,10 @@ import {
 } from "../helpers/browser-skills";
 import { FRAMEWORK_COUNT, SCF_EDITION } from "../../lib/scf/catalog-stats";
 import { DEMO_TIMEOUT_MS } from "../../lib/demo/demo-registry";
+import { workspaceEnabled } from "../../lib/config/deployment";
+import { SELF_HOSTING_URL } from "../../lib/config/links";
 
-// This spec tests public/signed-out pages and the signed-out nav chrome —
-// clear any stored session so the nav shows Sign in / Sign up links.
+// Keep these tests signed out on both kinds of deployment.
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe("landing hero", () => {
@@ -63,46 +64,34 @@ test.describe("frameworks list", () => {
   });
 });
 
-test.describe("auth page chrome", () => {
+test.describe("self-hosted accounts", () => {
+  test.skip(!workspaceEnabled(), "The public site has no account forms");
   test("shows the site navigation and footer", async ({ page }) => {
     await page.goto("/auth");
     await expect(page.getByTestId("nav-logo")).toBeVisible();
     await expect(page.getByRole("contentinfo")).toBeVisible();
   });
-});
-
-test.describe("signup failure UX", () => {
-  test("restores typed email & name and keeps user on the signup tab", async ({ page }) => {
-    await page.route("**/auth", (route, req) => {
-      if (req.method() !== "POST") return route.continue();
-      return route.fulfill({
-        status: 303,
-        headers: {
-          location:
-            "/auth?tab=signup&error=We+could+not+create+your+account.+Please+try+again.&name=Test+User&email=tester%40example.com",
-        },
-      });
-    });
-    await page.goto("/auth?tab=signup");
-    await page.getByTestId("signup-name-input").fill("Test User");
-    await page.getByTestId("signup-email-input").fill("tester@example.com");
-    await page.getByTestId("signup-password-input").fill("Sup3rSecret!");
-    await page.getByTestId("signup-submit-button").click();
+  test("a failed signup restores email and name without restoring a password", async ({ page }) => {
+    // Visit the error redirect directly so this test never submits a registration.
+    await page.goto(
+      "/auth?tab=signup&error=We+could+not+create+your+account.+Please+try+again.&name=Test+User&email=tester%40example.com"
+    );
     await expect(page.getByTestId("auth-tab-signup")).toHaveAttribute("data-state", "active");
     await expect(page.getByTestId("signup-name-input")).toHaveValue("Test User");
     await expect(page.getByTestId("signup-email-input")).toHaveValue("tester@example.com");
+    await expect(page.getByTestId("signup-password-input")).toHaveValue("");
     await expect(page.getByTestId("auth-error")).toContainText(/could not/i);
   });
-});
 
-test("signup tab shows password minimum and Terms copy", async ({ page }) => {
-  await page.goto("/auth?tab=signup");
-  const signupPanel = page.getByRole("tabpanel", { name: "Sign Up" });
-  await expect(signupPanel.getByTestId("signup-password-hint")).toContainText(/8/);
-  await expect(signupPanel.getByTestId("signup-terms")).toContainText(/Terms/i);
-  await expect(
-    signupPanel.getByTestId("signup-terms").getByRole("link", { name: /Terms/i })
-  ).toHaveAttribute("href", "/terms");
+  test("signup tab shows password minimum and Terms copy", async ({ page }) => {
+    await page.goto("/auth?tab=signup");
+    const signupPanel = page.getByRole("tabpanel", { name: "Sign Up" });
+    await expect(signupPanel.getByTestId("signup-password-hint")).toContainText(/8/);
+    await expect(signupPanel.getByTestId("signup-terms")).toContainText(/Terms/i);
+    await expect(
+      signupPanel.getByTestId("signup-terms").getByRole("link", { name: /Terms/i })
+    ).toHaveAttribute("href", "/terms");
+  });
 });
 
 const demoMock = {
@@ -184,6 +173,12 @@ test.describe("try-it-out results UI", () => {
     await expect(
       page.getByRole("link", { name: "Compare with the full source document" })
     ).toHaveAttribute("href", "/samples/sample-cybersecurity-charter.txt");
+    if (!workspaceEnabled()) {
+      await expect(
+        page.getByRole("link", { name: "Run Graphletter on your own infrastructure" })
+      ).toHaveAttribute("href", SELF_HOSTING_URL);
+      await expect(page.locator('a[href^="/auth"]')).toHaveCount(0);
+    }
   });
 
   test("renders exactly one card per control (no duplicate)", async ({ page }) => {
@@ -454,11 +449,16 @@ test.describe("research page", () => {
 });
 
 test.describe("mobile nav", () => {
-  test("hamburger menu exposes Sign in and Sign up", async ({ page }) => {
+  test("only self-hosted workspaces offer accounts in the menu", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/");
     const trigger = page.getByTestId("nav-mobile-toggle");
     await trigger.click();
+    await expect(page.getByTestId("nav-mobile-github")).toBeVisible();
+    if (!workspaceEnabled()) {
+      await expect(page.getByRole("dialog").locator('a[href^="/auth"]')).toHaveCount(0);
+      return;
+    }
     await expect(page.getByTestId("nav-mobile-signin")).toHaveAttribute("href", "/auth");
     await expect(page.getByTestId("nav-mobile-signup")).toHaveAttribute("href", "/auth?tab=signup");
   });
@@ -475,7 +475,8 @@ test.describe("legal placeholder pages", () => {
 });
 
 test("per-page titles are distinct", async ({ page }) => {
-  const paths = ["/", "/docs", "/research", "/try", "/auth", "/privacy", "/terms"];
+  const paths = ["/", "/docs", "/research", "/try", "/privacy", "/terms"];
+  if (workspaceEnabled()) paths.push("/auth");
   const titles: string[] = [];
   for (const path of paths) {
     await page.goto(path);

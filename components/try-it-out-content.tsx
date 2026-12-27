@@ -3,6 +3,7 @@
 import { DemoSmartEvidenceUpload } from "@/components/demo-smart-evidence-upload";
 import { SmartEvidenceUpload } from "@/components/smart-evidence-upload";
 import { useAuth } from "@/lib/auth/auth-context";
+import { workspaceEnabled } from "@/lib/config/deployment";
 
 export function TryItOutContent() {
   const { user, loading } = useAuth();
@@ -16,7 +17,7 @@ export function TryItOutContent() {
   }
 
   // Authenticated: show full upload flow
-  if (user) {
+  if (workspaceEnabled() && user) {
     return (
       <>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

@@ -7,6 +7,7 @@ import {
   trace_failure,
 } from "../helpers/browser-skills";
 import { selectors } from "../helpers/selectors";
+import { workspaceEnabled } from "../../lib/config/deployment";
 import {
   CONTROL_COUNT,
   CROSSWALK_COUNT,
@@ -14,6 +15,28 @@ import {
   SCF_EDITION,
   formatStat,
 } from "../../lib/scf/catalog-stats";
+
+if (workspaceEnabled()) {
+  test("a signed-in workspace offers private uploads and a single account menu", async ({
+    page,
+  }, testInfo) => {
+    const observer = inspect_console_errors(page);
+    try {
+      await page.goto("/try");
+      await expect(page.getByTestId(selectors.upload.openSmartUploadButton)).toBeVisible();
+      await expect(page.getByTestId("demo-sample-select")).toHaveCount(0);
+      await page.setViewportSize({ width: 375, height: 812 });
+      await expect(page.getByRole("button", { name: "Account menu" })).toBeInViewport({ ratio: 1 });
+      await page.getByTestId("nav-mobile-toggle").click();
+      await expect(page.getByTestId("nav-mobile-github")).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('a[href^="/auth"]')).toHaveCount(0);
+    } finally {
+      observer.stop();
+      await trace_failure(testInfo, observer.getReport());
+      assert_no_browser_failures(observer.getReport());
+    }
+  });
+}
 
 test("public pages: dogfood report regressions are covered", async ({ page }, testInfo) => {
   test.setTimeout(60_000);
@@ -83,10 +106,15 @@ test("public pages: dogfood report regressions are covered", async ({ page }, te
     await open_local_app(page, "/try");
     await expect(page.getByTestId(selectors.public.tryItOutHeading)).toBeVisible();
     await expect(page.getByTestId(selectors.public.tryItOutSummary)).toContainText(
-      "Smart Evidence Upload flow"
+      workspaceEnabled() ? "Use your workspace to review your own files" : "sample documents only"
     );
     await expect(page.getByTestId(selectors.public.tryItOutLiveUploadSection)).toBeVisible();
-    await expect(page.getByTestId(selectors.upload.openSmartUploadButton)).toBeVisible();
+    if (workspaceEnabled()) {
+      await expect(page.getByTestId(selectors.upload.openSmartUploadButton)).toBeVisible();
+    } else {
+      await expect(page.getByTestId("demo-sample-select")).toBeVisible();
+      await expect(page.getByTestId(selectors.upload.openSmartUploadButton)).toHaveCount(0);
+    }
   } finally {
     observer.stop();
     report = observer.getReport();

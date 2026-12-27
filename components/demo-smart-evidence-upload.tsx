@@ -19,6 +19,8 @@ import {
 } from "@/components/ui/select";
 import { summarizeObjectives } from "@/lib/assessments/summary";
 import { authUrl } from "@/lib/auth/auth-tabs";
+import { workspaceEnabled } from "@/lib/config/deployment";
+import { SELF_HOSTING_URL } from "@/lib/config/links";
 import type { AssessmentResult } from "@/lib/client/smart-evidence-workflow";
 import { DEMO_SAMPLES, DEMO_TIMEOUT_MS, type DemoSample } from "@/lib/demo/demo-registry";
 
@@ -319,9 +321,15 @@ export function DemoSmartEvidenceUpload() {
           <Button variant="outline" onClick={reset}>
             Try another document
           </Button>
-          <Link className="text-sm underline underline-offset-4" href={authUrl("signup")}>
-            Create an account to review your own files
-          </Link>
+          {workspaceEnabled() ? (
+            <Link className="text-sm underline underline-offset-4" href={authUrl("signup")}>
+              Create an account to review your own files
+            </Link>
+          ) : (
+            <a className="text-sm underline underline-offset-4" href={SELF_HOSTING_URL}>
+              Run Graphletter on your own infrastructure
+            </a>
+          )}
         </div>
       </div>
     );

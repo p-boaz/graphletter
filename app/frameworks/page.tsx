@@ -91,8 +91,8 @@ export default function FrameworksPage() {
               Compliance Frameworks
             </h1>
             <p className="ft-sans text-slate-600 text-xl max-w-3xl mx-auto">
-              Upload evidence once. Graphletter maps it to every framework below through the Secure
-              Controls Framework, so a SOC 2 policy also counts toward ISO 27001, NIST, and more.
+              Explore how the Secure Controls Framework connects requirements across SOC 2, ISO
+              27001, NIST and other standards. Check each requirement before reusing evidence.
             </p>
             <div className="flex justify-center">
               <Badge variant="outline" className="ft-sans" data-testid="framework-results-count">

@@ -12,7 +12,8 @@ import {
   SCF_EDITION,
   formatStat,
 } from "@/lib/scf/catalog-stats";
-import { GITHUB_URL } from "@/lib/config/links";
+import { GITHUB_URL, SELF_HOSTING_URL } from "@/lib/config/links";
+import { workspaceEnabled } from "@/lib/config/deployment";
 import { pageTitle } from "@/lib/seo/page-title";
 import {
   analysisLayers,
@@ -108,7 +109,7 @@ export default function DocsPage() {
             <div className="mb-8 max-w-3xl">
               <h2 className="ft-serif text-3xl font-bold text-ft-black">Workflow</h2>
               <p className="ft-sans mt-2 text-slate-600">
-                From document upload to compliance insight in six concrete steps.
+                These six steps show how a self-hosted workspace handles your documents.
               </p>
             </div>
             <div className="space-y-5">
@@ -589,13 +590,21 @@ export default function DocsPage() {
           <div className="ft-container">
             <div className="rounded-2xl border border-ft-pink/30 bg-gradient-to-r from-ft-cream to-white p-6">
               <p className="ft-sans text-sm text-slate-700">
-                Ready to apply this? Start in the{" "}
-                <Link href="/dashboard" className="font-semibold underline">
-                  Dashboard
-                </Link>{" "}
-                or explore control mappings in{" "}
-                <Link href="/dashboard/frameworks" className="font-semibold underline">
-                  Framework Explorer
+                {workspaceEnabled() ? (
+                  <Link href="/dashboard" className="font-semibold underline">
+                    Open your dashboard
+                  </Link>
+                ) : (
+                  <a href={SELF_HOSTING_URL} className="font-semibold underline">
+                    Set up your own workspace
+                  </a>
+                )}{" "}
+                or explore{" "}
+                <Link
+                  href={workspaceEnabled() ? "/dashboard/frameworks" : "/frameworks"}
+                  className="font-semibold underline"
+                >
+                  framework mappings
                 </Link>
                 .
               </p>

@@ -15,9 +15,15 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import { createClient } from "@supabase/supabase-js";
+import { workspaceEnabled } from "../lib/config/deployment";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 config({ path: resolve(__dirname, "../.env.local") });
+
+if (!workspaceEnabled()) {
+  console.error("QA users require a self-hosted workspace.");
+  process.exit(1);
+}
 
 function requireEnv(name: string): string {
   const value = process.env[name];

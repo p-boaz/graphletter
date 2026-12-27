@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { EvidenceHandling } from "@/components/evidence-handling";
 import { Footer } from "@/components/footer";
 import { Navigation } from "@/components/navigation";
+import { FORMER_ACCOUNTS_URL, workspaceEnabled } from "@/lib/config/deployment";
+import Link from "next/link";
 import { pageTitle } from "@/lib/seo/page-title";
 
 export const metadata: Metadata = { title: pageTitle("Security") };
@@ -9,9 +11,9 @@ export const metadata: Metadata = { title: pageTitle("Security") };
 export default function SecurityPage() {
   const practices = [
     {
-      title: "Access to uploads",
+      title: "Access to self-hosted uploads",
       description:
-        "Graphletter uses Supabase authentication and storage policies to restrict access to evidence. Self-hosted operators configure their own database and storage permissions.",
+        "Self-hosted operators configure Supabase authentication, database permissions and storage policies for their own workspaces.",
     },
     {
       title: "Vulnerability Disclosure",
@@ -39,6 +41,11 @@ export default function SecurityPage() {
         <div className="ft-container">
           <div className="max-w-3xl space-y-8">
             <EvidenceHandling />
+            {!workspaceEnabled() && (
+              <Link href={FORMER_ACCOUNTS_URL} className="block underline underline-offset-4">
+                Request access to or deletion of data from a former account
+              </Link>
+            )}
             {practices.map((p) => (
               <div key={p.title} className="space-y-2 pb-8 border-b border-slate-100 last:border-0">
                 <h2 className="ft-serif font-bold text-lg text-ft-black">{p.title}</h2>

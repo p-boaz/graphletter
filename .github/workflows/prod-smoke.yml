@@ -38,6 +38,13 @@ jobs:
           test "$code" = "200"
           grep -qi "graphletter" /tmp/home.html
 
+      - name: Hosted accounts remain closed
+        run: |
+          target=$(curl -sS --max-time 30 -o /dev/null -w "%{redirect_url}" "$SITE_URL/auth?tab=signup")
+          test "$target" = "$SITE_URL/privacy#former-accounts"
+          code=$(curl -sS --max-time 30 -o /dev/null -w "%{http_code}" "$SITE_URL/api/user/profile")
+          test "$code" = "410"
+
       - name: Demo quota endpoint healthy
         run: |
           body=$(curl -sSL --max-time 30 "$SITE_URL/api/try-it-out/demo/quota")
@@ -76,7 +83,7 @@ jobs:
           title="Prod smoke check failed"
           body="A production smoke check failed. See the run for which step broke: $RUN_URL
 
-          Checks: homepage, demo quota endpoint, frameworks API, migration parity."
+          Checks: homepage, hosted account closure, demo quota endpoint, frameworks API, migration parity."
           existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
             --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
           if [ -n "$existing" ]; then

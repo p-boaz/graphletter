@@ -4,6 +4,7 @@ import type { User } from "@supabase/supabase-js";
 import type React from "react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { workspaceEnabled } from "@/lib/config/deployment";
 
 type AuthContextType = {
   user: User | null;
@@ -13,11 +14,16 @@ type AuthContextType = {
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
-  loading: true,
+  loading: false,
   signOut: async () => ({ error: null }),
 });
 
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
+  if (!workspaceEnabled()) return children;
+  return <WorkspaceAuth>{children}</WorkspaceAuth>;
+}
+
+function WorkspaceAuth({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const hasInitializedAuth = useRef(false);

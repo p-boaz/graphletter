@@ -7,7 +7,7 @@ import { Footer } from "@/components/footer";
 import { Navigation } from "@/components/navigation";
 import { Button } from "@/components/ui/button";
 import { readAccessReview } from "@/lib/access-review";
-import { GITHUB_URL } from "@/lib/config/links";
+import { GITHUB_URL, SELF_HOSTING_URL } from "@/lib/config/links";
 import { pageTitle } from "@/lib/seo/page-title";
 import {
   CONTROL_COUNT,
@@ -112,6 +112,9 @@ pnpm review:access`}</code>
               className="text-sm font-medium underline underline-offset-4"
             >
               See what we’ve measured
+            </a>
+            <a href={SELF_HOSTING_URL} className="text-sm font-medium underline underline-offset-4">
+              Host your own workspace
             </a>
           </div>
           <dl

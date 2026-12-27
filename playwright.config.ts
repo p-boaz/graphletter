@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import dotenv from "dotenv";
+import { workspaceEnabled } from "./lib/config/deployment";
 
 dotenv.config({ path: ".env.local" });
 
@@ -29,21 +30,31 @@ export default defineConfig({
     screenshot: "only-on-failure",
     video: "retain-on-failure",
   },
-  projects: [
-    {
-      name: "setup",
-      testMatch: /auth\.setup\.ts/,
-      testDir: "./playwright/setup",
-    },
-    {
-      name: "chromium",
-      use: {
-        ...devices["Desktop Chrome"],
-        storageState: QA_STORAGE_STATE,
-      },
-      dependencies: ["setup"],
-    },
-  ],
+  projects: workspaceEnabled()
+    ? [
+        {
+          name: "setup",
+          testMatch: /auth\.setup\.ts/,
+          testDir: "./playwright/setup",
+        },
+        {
+          name: "chromium",
+          testIgnore: /hosted-accounts\.spec\.ts/,
+          use: {
+            ...devices["Desktop Chrome"],
+            storageState: QA_STORAGE_STATE,
+          },
+          dependencies: ["setup"],
+        },
+      ]
+    : [
+        {
+          name: "chromium",
+          testMatch:
+            /\/(access-review|assessment-worksheet|hosted-accounts|onboarding-funnel|public-pages)\.spec\.ts/,
+          use: devices["Desktop Chrome"],
+        },
+      ],
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
     : {

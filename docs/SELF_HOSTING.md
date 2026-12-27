@@ -4,6 +4,17 @@ The web application stores files, extracted text and results in your Supabase pr
 
 For a file-only workflow, [check an access review](./ACCESS-REVIEW.md) without starting a server or configuring any provider.
 
+## Enable your workspace
+
+Graphletter.com now offers the catalog and sample documents only. Run a separate installation with your own Supabase project for accounts, uploads and private assessments.
+
+- **Docker Compose** enables the workspace in the supplied image. Rebuild the image when upgrading.
+- **Node.js or a custom deployment** requires `NEXT_PUBLIC_GRAPHLETTER_WORKSPACE=enabled` at build time and at runtime. The example in `.env.example` includes it. Add it to existing environments before upgrading, then rebuild and restart.
+
+Without that setting, the site redirects workspace links to the former account notice and returns HTTP 410 for private API requests. This setting controls Graphletter only. To close an existing service, also disable registration and login providers in Supabase and revoke existing sessions. The setting leaves stored data and Supabase access policies unchanged.
+
+The browser tests use the same setting. Run `pnpm test:ui:bg` without it for the public site. Enable it only against your own test project for the authenticated suite.
+
 If anything here is unclear or out of date, please [open an issue](https://github.com/p-boaz/graphletter/issues) — keeping this guide accurate is itself a welcome contribution.
 
 ## 1. Prerequisites

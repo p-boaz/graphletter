@@ -15,27 +15,29 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { authUrl } from "@/lib/auth/auth-tabs";
 import { useAuth } from "@/lib/auth/auth-context";
-import { createClient } from "@/lib/supabase/client";
+import { workspaceEnabled } from "@/lib/config/deployment";
 import { GITHUB_URL } from "@/lib/config/links";
 
 const MOBILE_NAV_SHEET_ID = "primary-mobile-navigation-sheet";
-const NAVIGATION_ITEMS = [{ href: "/try", label: "Try" }] as const;
+const NAVIGATION_ITEMS = [
+  { href: "/try", label: "Try" },
+  ...(!workspaceEnabled() ? [{ href: "/docs", label: "Docs" }] : []),
+];
 let lastClientPathname: string | null = null;
 const isProtectedPath = (path: string | null) =>
   Boolean(path?.startsWith("/dashboard") || path?.startsWith("/profile"));
 
 export function Navigation() {
-  const { user, loading } = useAuth();
+  const { user, loading, signOut } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
   const [awaitingAuthCarryover, setAwaitingAuthCarryover] = useState(
     () => isProtectedPath(lastClientPathname) && !isProtectedPath(pathname) && !loading && !user
   );
   const previousPathnameRef = useRef<string | null>(lastClientPathname);
-  const supabase = createClient();
   const isProtectedRoute = isProtectedPath(pathname);
 
   useEffect(() => {
@@ -72,10 +74,6 @@ export function Navigation() {
 
   // Marketing links don't belong inside the signed-in app surface.
   const visibleNavigationItems = isProtectedRoute ? [] : NAVIGATION_ITEMS;
-
-  const handleSignOut = async () => {
-    await supabase.auth.signOut();
-  };
 
   return (
     <header
@@ -127,58 +125,65 @@ export function Navigation() {
           </nav>
 
           {/* User Menu */}
-          <div className="flex items-center sm:gap-4">
-            {showAuthLoadingState ? (
-              <div className="h-8 w-8 animate-pulse rounded-full bg-slate-200" />
-            ) : user ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-                    <Avatar className="h-8 w-8">
-                      <AvatarImage
-                        src={user.user_metadata?.avatar_url || "/placeholder-user.jpg"}
-                        alt={user.email || ""}
-                      />
-                      <AvatarFallback>{user.email?.charAt(0).toUpperCase() || "U"}</AvatarFallback>
-                    </Avatar>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent className="w-56" align="end" forceMount>
-                  <DropdownMenuLabel className="font-normal">
-                    <div className="flex flex-col space-y-1">
-                      <p className="font-medium text-sm leading-none">
-                        {user.user_metadata?.full_name || "User"}
-                      </p>
-                      <p className="text-muted-foreground text-xs leading-none">{user.email}</p>
-                    </div>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild>
-                    <Link href="/profile" className="flex items-center">
-                      <User className="mr-2 h-4 w-4" />
-                      Profile
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="/dashboard" className="flex items-center">
-                      <BarChart3 className="mr-2 h-4 w-4" />
-                      Dashboard
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleSignOut}>
-                    <LogOut className="mr-2 h-4 w-4" />
-                    Sign out
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <Button variant="ghost" size="sm" asChild>
-                <Link href="/auth" className="text-slate-500">
-                  Sign in
-                </Link>
-              </Button>
-            )}
+          <div className={workspaceEnabled() ? "flex items-center sm:gap-4" : "md:hidden"}>
+            {workspaceEnabled() &&
+              (showAuthLoadingState ? (
+                <div className="h-8 w-8 animate-pulse rounded-full bg-slate-200" />
+              ) : user ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      aria-label="Account menu"
+                      className="relative h-8 w-8 rounded-full"
+                    >
+                      <Avatar className="h-8 w-8">
+                        <AvatarImage
+                          src={user.user_metadata?.avatar_url || "/placeholder-user.jpg"}
+                          alt={user.email || ""}
+                        />
+                        <AvatarFallback>
+                          {user.email?.charAt(0).toUpperCase() || "U"}
+                        </AvatarFallback>
+                      </Avatar>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-56" align="end" forceMount>
+                    <DropdownMenuLabel className="font-normal">
+                      <div className="flex flex-col space-y-1">
+                        <p className="font-medium text-sm leading-none">
+                          {user.user_metadata?.full_name || "User"}
+                        </p>
+                        <p className="text-muted-foreground text-xs leading-none">{user.email}</p>
+                      </div>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link href="/profile" className="flex items-center">
+                        <User className="mr-2 h-4 w-4" />
+                        Profile
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/dashboard" className="flex items-center">
+                        <BarChart3 className="mr-2 h-4 w-4" />
+                        Dashboard
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => void signOut()}>
+                      <LogOut className="mr-2 h-4 w-4" />
+                      Sign out
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/auth" className="text-slate-500">
+                    Sign in
+                  </Link>
+                </Button>
+              ))}
 
             {/* Mobile Menu */}
             <Sheet open={isOpen} onOpenChange={setIsOpen}>
@@ -196,9 +201,11 @@ export function Navigation() {
               </SheetTrigger>
               <SheetContent
                 id={MOBILE_NAV_SHEET_ID}
+                aria-describedby={undefined}
                 side="right"
                 className="w-[300px] rounded-l-2xl border-l-2 border-ft-pink bg-white px-6 py-8 shadow-lg sm:w-[400px]"
               >
+                <SheetTitle className="sr-only">Navigation</SheetTitle>
                 <nav className="mt-8 flex flex-col space-y-6">
                   {visibleNavigationItems.map((item) => (
                     <Link
@@ -221,24 +228,26 @@ export function Navigation() {
                     GitHub
                     <span className="sr-only"> (opens in new tab)</span>
                   </a>
-                  <div className="mt-6 flex flex-col space-y-3 border-slate-200 border-t pt-6">
-                    <Link
-                      href="/auth"
-                      data-testid="nav-mobile-signin"
-                      className="block rounded-md px-4 py-2 text-slate-700 hover:bg-slate-100"
-                      onClick={() => setIsOpen(false)}
-                    >
-                      Sign in
-                    </Link>
-                    <Link
-                      href={authUrl("signup")}
-                      data-testid="nav-mobile-signup"
-                      className="block rounded-md bg-ft-pink px-4 py-2 text-center font-semibold text-white"
-                      onClick={() => setIsOpen(false)}
-                    >
-                      Sign up
-                    </Link>
-                  </div>
+                  {workspaceEnabled() && !user && !showAuthLoadingState && (
+                    <div className="mt-6 flex flex-col space-y-3 border-slate-200 border-t pt-6">
+                      <Link
+                        href="/auth"
+                        data-testid="nav-mobile-signin"
+                        className="block rounded-md px-4 py-2 text-slate-700 hover:bg-slate-100"
+                        onClick={() => setIsOpen(false)}
+                      >
+                        Sign in
+                      </Link>
+                      <Link
+                        href={authUrl("signup")}
+                        data-testid="nav-mobile-signup"
+                        className="block rounded-md bg-ft-pink px-4 py-2 text-center font-semibold text-white"
+                        onClick={() => setIsOpen(false)}
+                      >
+                        Sign up
+                      </Link>
+                    </div>
+                  )}
                 </nav>
               </SheetContent>
             </Sheet>

@@ -5,6 +5,7 @@ import { Footer } from "@/components/footer";
 import { Navigation } from "@/components/navigation";
 import { AlertBanner } from "@/components/ui/alert-banner";
 import { parseAuthTab } from "@/lib/auth/auth-tabs";
+import { FORMER_ACCOUNTS_URL, workspaceEnabled } from "@/lib/config/deployment";
 import { pageTitle } from "@/lib/seo/page-title";
 import { createClient } from "@/lib/supabase/server";
 
@@ -22,6 +23,7 @@ export default async function AuthPage({
     email?: string;
   }>;
 }) {
+  if (!workspaceEnabled()) redirect(FORMER_ACCOUNTS_URL);
   const supabase = await createClient();
 
   const {

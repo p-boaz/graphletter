@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Footer } from "@/components/footer";
 import { Navigation } from "@/components/navigation";
 import { TryItOutContent } from "@/components/try-it-out-content";
+import { workspaceEnabled } from "@/lib/config/deployment";
+import { SELF_HOSTING_URL } from "@/lib/config/links";
 import { pageTitle } from "@/lib/seo/page-title";
 
 export const metadata: Metadata = { title: pageTitle("Try") };
@@ -25,8 +27,18 @@ export default function TryPage() {
               className="ft-sans text-lg text-slate-700 leading-relaxed"
               data-testid="try-it-out-summary"
             >
-              Inspect the control, read the evidence and decide what the document supports. Sign in
-              to use the Smart Evidence Upload flow with your own files.
+              Inspect the control, read the evidence and decide what the document supports.{" "}
+              {workspaceEnabled() ? (
+                "Use your workspace to review your own files."
+              ) : (
+                <>
+                  This demo uses sample documents only. To assess your own files,{" "}
+                  <a className="underline underline-offset-4" href={SELF_HOSTING_URL}>
+                    host Graphletter yourself
+                  </a>
+                  .
+                </>
+              )}
             </p>
             <Link
               href="/#access-review"

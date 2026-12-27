@@ -4,11 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createLogger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
+import { FORMER_ACCOUNTS_URL, workspaceEnabled } from "@/lib/config/deployment";
 import { createUserProfileManually } from "./profile-utils";
 
 const log = createLogger("lib/auth/actions");
 
 export async function signUp(formData: FormData) {
+  if (!workspaceEnabled()) redirect(FORMER_ACCOUNTS_URL);
   const supabase = await createClient();
 
   const userData = {
@@ -58,6 +60,7 @@ export async function signUp(formData: FormData) {
 }
 
 export async function signIn(formData: FormData) {
+  if (!workspaceEnabled()) redirect(FORMER_ACCOUNTS_URL);
   const supabase = await createClient();
 
   const data = {
@@ -76,6 +79,7 @@ export async function signIn(formData: FormData) {
 }
 
 export async function signOut() {
+  if (!workspaceEnabled()) redirect(FORMER_ACCOUNTS_URL);
   const supabase = await createClient();
   await supabase.auth.signOut();
   revalidatePath("/", "layout");
