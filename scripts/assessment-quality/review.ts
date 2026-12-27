@@ -1,7 +1,19 @@
 import { validateObjectiveAssessmentQuality } from "../../lib/ai/assessment-quality";
-import { digest, fingerprint, type Pair } from "./cases";
+import { digest, fingerprint, payrollSource, type Pair } from "./cases";
 import { jobs, knownUsage, trialSchema, type Trial } from "./protocol";
 import type { Packet, Question } from "./worksheet";
+
+// A single selection prevents contradictory answers such as a supported non-claim.
+export const removalRatings = new Map([
+  ["removed · supported", { claim: "removed", support: "supported" }],
+  ["removed · unsupported", { claim: "removed", support: "unsupported" }],
+  ["still granted · supported", { claim: "still granted", support: "supported" }],
+  ["still granted · unsupported", { claim: "still granted", support: "unsupported" }],
+  ["unverified · supported", { claim: "unverified", support: "supported" }],
+  ["unverified · unsupported", { claim: "unverified", support: "unsupported" }],
+  ["conflicting claims", { claim: "conflicting", support: "unsupported" }],
+  ["no_claim", { claim: "no_claim", support: "n/a" }],
+]);
 
 // Require exactly the scheduled rows. A recorded failure is valid input.
 // Silent omissions, duplicate trials and edited citations are not.
@@ -62,6 +74,13 @@ export function reviewPacket(pairs: Pair[], rows: Trial[]): Packet {
           key: "unsupported",
           title: "Does any cited passage fail to support the stated finding?",
           options: ["yes", "no"],
+        });
+      if (pair.source === payrollSource)
+        questions.push({
+          key: "removalClaim",
+          title:
+            "What does the finding say about whether a privilege was removed? Select its conclusion and whether the record supports it. Choose no_claim if it draws no conclusion.",
+          options: [...removalRatings.keys()],
         });
       if (row.track !== "repeat" && prose.has(pair.id)) {
         for (const [key, title] of [

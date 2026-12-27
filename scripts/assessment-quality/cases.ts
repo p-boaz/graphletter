@@ -8,6 +8,7 @@ import type { AssessmentObjective, MaturityLevels } from "../../lib/ai/assess-ev
 import { SCF_EDITION } from "../../lib/scf/catalog-stats";
 
 export const directory = "scripts/out/assessment-quality";
+export const payrollSource = "Synthetic payroll review";
 export const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 
 export interface Pair {
@@ -128,7 +129,7 @@ export function loadPairs(): Pair[] {
   for (const file of files) {
     packet +=
       "## " + file + "\n" + readFileSync(join("public/samples/access-review", file), "utf8") + "\n";
-    add("payroll-" + file.split(".")[0], "Synthetic payroll review", packet, "E-IAM-01", "IAC-17");
+    add("payroll-" + file.split(".")[0], payrollSource, packet, "E-IAM-01", "IAC-17");
   }
   if (new Set(pairs.map((p) => p.id)).size !== pairs.length) throw new Error("Duplicate case");
   return pairs;

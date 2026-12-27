@@ -9,7 +9,7 @@ import { checkedTrials, reviewPacket } from "./assessment-quality/review";
 import { markdown, score } from "./assessment-quality/score";
 import { labelPacket, readAnswers, worksheet } from "./assessment-quality/worksheet";
 
-const usage = `pnpm eval:assessment prepare | estimate | validate --labels FILE | review --id NAME
+const usage = `pnpm eval:assessment prepare [--drafts FILE] | estimate | validate --labels FILE | review --id NAME
   run --id NAME --labels FILE --plan CODE --approve-usd AMOUNT
   score --id NAME --reviews FILE`;
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
@@ -19,6 +19,7 @@ async function main() {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
     options: {
+      drafts: { type: "string" },
       labels: { type: "string" },
       reviews: { type: "string" },
       id: { type: "string" },
@@ -29,6 +30,7 @@ async function main() {
   const [command] = positionals;
   if (
     positionals.length !== 1 ||
+    (values.drafts !== undefined && command !== "prepare") ||
     !["prepare", "estimate", "validate", "run", "review", "score"].includes(command)
   )
     throw new Error(usage);
@@ -36,15 +38,22 @@ async function main() {
   const pairs = loadPairs();
   const packet = labelPacket(pairs);
   if (command === "prepare") {
-    const path = join(directory, "labels.html");
-    writeFileSync(path, worksheet(packet));
+    const drafts = values.drafts === undefined ? undefined : read(values.drafts);
+    const path = join(directory, drafts === undefined ? "labels.html" : "ai-assisted.html");
+    writeFileSync(path, worksheet(packet, drafts));
     console.log(`Prepared ${pairs.length} cases in ${path}. No model requests.`);
     return;
   }
   if (command === "validate") {
     if (!values.labels) throw new Error(usage);
-    readAnswers(packet, read(values.labels));
-    console.log("Complete reference decisions for", pairs.length, "cases.");
+    const labels = read(values.labels);
+    readAnswers(packet, labels);
+    console.log(
+      "Complete reference decisions for",
+      pairs.length,
+      "cases.",
+      labels.referenceMode ?? "Manual worksheet."
+    );
     return;
   }
   const plan = {
@@ -65,7 +74,7 @@ async function main() {
   if (command === "run") {
     if (values.plan !== code)
       throw new Error("Review pnpm eval:assessment estimate and supply its current --plan code.");
-    const budget = approvedBudget(values["approve-usd"], plan.estimatedUSD);
+    const budget = approvedBudget(values["approve-usd"], plan);
     if (!values.labels)
       throw new Error("Complete the human worksheet first and supply --labels FILE.");
     const labels = read(values.labels);
@@ -103,8 +112,11 @@ async function main() {
   }
   if (!values.reviews) throw new Error(usage);
   const answers = readAnswers(reviews, read(values.reviews));
-  const report = score(pairs, trials, labels, answers);
-  writeFileSync(join(folder, "report.json"), encode({ plan, started: record.started, report }));
+  const report = score(pairs, trials, labels, answers, record.labels.referenceMode);
+  writeFileSync(
+    join(folder, "report.json"),
+    encode({ plan, started: record.started, draftDigest: record.labels.draftDigest, report })
+  );
   writeFileSync(
     join(folder, "ratings.json"),
     encode({ fingerprint: reviews.fingerprint, answers })

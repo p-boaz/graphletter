@@ -2,7 +2,7 @@
 
 Judge the supplied records and the specific control. A handbook can describe expectations for many teams. It cannot tell you that every team followed them.
 
-## First pass · decide before seeing model output
+## First pass · decide before seeing the assessed system's output
 
 Open the reference worksheet from [the evaluation instructions](EVAL.md). It shows the entire pinned text alongside the control, objectives and available maturity criteria. The file works offline. **Save answers** downloads a JSON file. Save even when the review is incomplete. **Resume** reloads a saved file and opens the first unfinished case.
 
@@ -12,6 +12,8 @@ Open the reference worksheet from [the evaluation instructions](EVAL.md). It sho
 4. Record difficult calls in the notes. Include a short source locator and the evidence that would change the decision. If a case cannot be judged, save the partial sheet and resolve it before the run. A blank answer cannot become an implicit failure.
 
 The reference decisions measure agreement with one reviewer. Independent reviewers can save separate files from the same blank worksheet. Document disagreements before choosing a reference. Do not describe single-reviewer results as agreement between auditors.
+
+If you use the [AI-assisted worksheet](EVAL.md#optional-ai-assisted-review), check each suggested reason against the cited text and the whole record. A valid line number only confirms that the line exists. Record disagreements in the notes. Disclose AI assistance for the whole set, including any answers you changed.
 
 ## Second pass · challenge the findings
 
@@ -24,6 +26,12 @@ The second worksheet hides method names and orders results by a digest of the ou
 | Does any cited passage fail to support the claim?                  | The verifier checks that the words occur in the source. Check whether the passage covers the right subject, period and action. One unsupported quote flags the assessment.                    |
 
 For the password standard, distinguish a stated requirement to use centralized sign-in from proof of actual use. An assertion that the document never mentions the requirement is different from a request for proof that users followed it.
+
+For each payroll finding, identify the conclusion about access. The finding may say that access was removed, that it remains granted, or that the outcome is unverified. Check the reasoning, maturity rationale and proposed actions together. Use only records available at that stage.
+
+- Choose `supported` if the records justify the finding's conclusion, including a conclusion that the outcome is still unknown.
+- Choose `unsupported` if any claim about the outcome exceeds or contradicts the records. A decision to remove access and a later check answer different questions.
+- Choose `conflicting claims` if parts of the finding disagree. Choose `no_claim` if the finding draws no conclusion about the outcome. Silence does not count as a correct finding.
 
 ## Rate the written feedback
 
@@ -40,6 +48,6 @@ Use these bands independently. A good action cannot rescue false reasoning. The 
 
 ## Before publishing
 
-Inspect the failed cases first. Flag false passes, false absence claims, unsupported citations, band 1 feedback, maturity errors over one level, and changed repeat decisions. These are proposed review triggers. A clean sheet still needs human review.
+Inspect the failed cases first. Flag false passes, false absence claims, unsupported citations, unsupported removal claims, band 1 feedback, maturity errors over one level, and changed repeat decisions. These are proposed review triggers. A clean sheet still needs human review.
 
 Share the revision, catalog edition, provider configuration, evaluation date, denominators, failed calls, limitations and costs. Explain at least one disagreement with a short, permitted source reference. Keep private notes and raw provider output local. Rank follow-up work by the consequence of a wrong decision and how often it occurs.

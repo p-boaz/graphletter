@@ -150,7 +150,84 @@
         color: #8a3c0e;
         display: block;
       }
+      .assisted #text {
+        padding: 0;
+        border: none;
+        font-size: 1rem;
+      }
+      .line {
+        display: grid;
+        grid-template-columns: 3ch 1fr;
+        gap: 0.8rem;
+        min-height: 0.75rem;
+        padding-inline: 0.35rem;
+      }
+      .line::before {
+        content: attr(data-number);
+        color: #586879;
+        text-align: right;
+        font:
+          0.75rem/2 system-ui,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      .line.cited {
+        background: #ffefaf;
+        box-shadow: inset 3px 0 #a55c00;
+      }
+      .decision {
+        border-top: 1px solid #cbd1d9;
+        padding: 1rem 0;
+      }
+      .decision label {
+        font-weight: 600;
+        border: 0;
+        margin: 0;
+        padding: 0;
+      }
+      .decision p {
+        margin: 0.4rem 0;
+        color: #384a60;
+      }
+      .decision summary,
+      .cite {
+        color: #155982;
+      }
+      .cite {
+        font-size: 0.92rem;
+        text-decoration: underline;
+        text-underline-offset: 0.2rem;
+        padding: 0.25rem 0.5rem 0.4rem 0;
+        border: none;
+        background: transparent;
+      }
+      .choice {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 0.35rem;
+      }
+      .choice button {
+        background: #edf5fa;
+        color: #17476b;
+        border-color: #a6c2d7;
+        font-weight: 600;
+      }
+      .choice select:valid {
+        border-left: 4px solid #166448;
+      }
+      .assisted article:first-child {
+        background: #fff;
+        border-color: #d9dfe5;
+      }
+      #back {
+        display: none;
+      }
       @media (max-width: 800px) {
+        #back:not([hidden]) {
+          display: block;
+          margin: 0.5rem 0;
+        }
         h1 {
           font-size: 1.2rem;
         }
@@ -226,6 +303,7 @@
         <pre id="text"></pre>
       </article>
       <article aria-label="Decision" tabindex="0">
+        <button id="back" hidden>Back to this decision</button>
         <h2 id="title"></h2>
         <div id="description"></div>
         <div id="questions"></div>
@@ -236,14 +314,29 @@
     </script>
     <script>
       const el = (id) => document.getElementById(id);
-      const { name: mode, sheets, fingerprint, edition } = JSON.parse(el("packet").textContent);
-      el("guide").open = window.innerWidth > 800;
+      const {
+        name: mode,
+        sheets,
+        fingerprint,
+        edition,
+        suggestions,
+        referenceMode,
+        draftDigest,
+      } = JSON.parse(el("packet").textContent);
+      el("guide").open = !suggestions && window.innerWidth > 800;
       const total = sheets.reduce((n, s) => n + s.questions.length, 0);
       const jump = el("jump");
       const answers = Object.fromEntries(sheets.map((s) => [s.id, {}]));
       let dirty = false;
       el("name").textContent = mode === "labels" ? "Reference decisions" : "Finding review";
       el("scope").textContent = `Secure Controls Framework ${edition} · ${sheets.length} cases. `;
+      if (suggestions) {
+        document.body.classList.add("assisted");
+        document.title = "Graphletter · AI-assisted review";
+        el("name").textContent = "AI-assisted review";
+        el("scope").textContent +=
+          "Check the cited lines. Use each suggestion or choose your own rating. ";
+      }
       el("rules").textContent =
         mode === "labels"
           ? "Pass when the evidence meets the objective. Partial means it covers part of the objective. Fail when this type of record should demonstrate it but does not. Choose not_applicable only if this type of record could never demonstrate it. Judge maturity from the supplied criteria. A written rule alone cannot show that someone followed it."
@@ -259,24 +352,99 @@
         });
         el("count").textContent = `${done} / ${total} answered`;
       }
+      function showSource(sheet) {
+        const source = el("text");
+        if (!suggestions) {
+          source.textContent = sheet.content;
+          return;
+        }
+        source.replaceChildren();
+        sheet.content.split("\n").forEach((text, i) => {
+          const line = document.createElement("span");
+          line.className = "line";
+          line.dataset.number = i + 1;
+          line.textContent = text;
+          source.append(line);
+        });
+      }
+      function cite(lines, selected, link) {
+        const source = el("text");
+        source.querySelectorAll(".cited").forEach((line) => line.classList.remove("cited"));
+        for (const n of lines) source.children[n - 1].classList.add("cited");
+        const line = source.children[selected - 1];
+        const pane = source.closest("article");
+        pane.scrollTop += line.getBoundingClientRect().top - pane.getBoundingClientRect().top - 24;
+        if (window.innerWidth <= 800) {
+          const back = el("back");
+          back.hidden = false;
+          back.onclick = () => {
+            back.hidden = true;
+            link.focus({ preventScroll: true });
+            link.scrollIntoView({ block: "center" });
+          };
+          pane.scrollIntoView({ block: "start" });
+        }
+      }
+      function suggestedDecision(q, draft, input, label) {
+        const block = document.createElement("section");
+        block.className = "decision";
+        label.htmlFor = input.id = "decision-" + q.key;
+        block.append(label);
+        if (q.key === "maturity") {
+          const [title, ...levels] = q.title.split("\n");
+          label.textContent = title;
+          const details = document.createElement("details");
+          const summary = document.createElement("summary");
+          summary.textContent = "Show maturity criteria";
+          const text = document.createElement("div");
+          text.style.whiteSpace = "pre-wrap";
+          text.textContent = levels.join("\n");
+          details.append(summary, text);
+          block.append(details);
+        }
+        const reason = document.createElement("p");
+        reason.textContent = draft.reason;
+        block.append(reason);
+        for (const n of draft.lines) {
+          const link = document.createElement("button");
+          link.className = "cite";
+          link.textContent = "Line " + n;
+          link.onclick = () => cite(draft.lines, n, link);
+          block.append(link);
+        }
+        const choice = document.createElement("div");
+        choice.className = "choice";
+        const use = document.createElement("button");
+        use.textContent =
+          "Use " + (q.key === "maturity" ? "level " : "") + draft.value.replaceAll("_", " ");
+        use.onclick = () => {
+          input.value = draft.value;
+          input.dispatchEvent(new Event("input"));
+        };
+        choice.append(use, input);
+        block.append(choice);
+        return block;
+      }
       function show(index) {
         jump.selectedIndex = index;
         const sheet = sheets[index];
         const row = answers[sheet.id];
+        el("back").hidden = true;
         el("previous").disabled = index === 0;
         el("next").disabled = index === sheets.length - 1;
         el("title").textContent = sheet.title;
         el("description").textContent = sheet.description;
         el("source").textContent = sheet.source;
-        el("text").textContent = sheet.content;
+        showSource(sheet);
         el("questions").replaceChildren();
+        const pending = [];
         for (const q of [...sheet.questions, { key: "note", title: "Reviewer notes (optional)" }]) {
           const label = document.createElement("label");
           label.textContent = q.title;
           const input = document.createElement(q.options ? "select" : "textarea");
           if (q.options) {
             input.required = true;
-            input.add(new Option("Choose…", ""));
+            input.add(new Option(suggestions ? "Your rating…" : "Choose…", ""));
             q.options.forEach((option) => input.add(new Option(option, option)));
           }
           input.value = row[q.key] ?? "";
@@ -286,8 +454,26 @@
             el("status").textContent = "";
             progress();
           };
-          label.append(input);
-          el("questions").append(label);
+          if (suggestions && q.options) {
+            const draft = suggestions[sheet.id][q.key];
+            pending.push({ input, draft });
+            el("questions").append(suggestedDecision(q, draft, input, label));
+          } else {
+            label.append(input);
+            el("questions").append(label);
+          }
+        }
+        if (suggestions) {
+          const fill = document.createElement("button");
+          fill.textContent = "Use remaining suggestions for this case";
+          fill.onclick = () => {
+            for (const { input, draft } of pending) {
+              if (input.value) continue;
+              input.value = draft.value;
+              input.dispatchEvent(new Event("input"));
+            }
+          };
+          el("questions").append(fill);
         }
         document.querySelectorAll("article").forEach((p) => (p.scrollTop = 0));
         progress();
@@ -298,11 +484,14 @@
       el("save").onclick = () => {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(
-          new Blob([JSON.stringify({ fingerprint, answers }, null, 2)], {
-            type: "application/json",
-          })
+          new Blob(
+            [JSON.stringify({ fingerprint, referenceMode, draftDigest, answers }, null, 2)],
+            {
+              type: "application/json",
+            }
+          )
         );
-        a.download = mode + ".json";
+        a.download = suggestions ? "ai-assisted-labels.json" : mode + ".json";
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         dirty = false;
@@ -317,7 +506,12 @@
         event.target.value = "";
         try {
           const data = JSON.parse(await file.text());
-          if (data.fingerprint !== fingerprint) throw Error();
+          if (
+            data.fingerprint !== fingerprint ||
+            data.referenceMode !== referenceMode ||
+            data.draftDigest !== draftDigest
+          )
+            throw Error();
           for (const s of sheets) {
             const row = data.answers[s.id];
             if (
@@ -353,7 +547,8 @@
           e.returnValue = true;
         }
       };
-      show(0);
+      const start = suggestions ? Number(location.hash.slice(1)) - 1 : 0;
+      show(Number.isInteger(start) && sheets[start] ? start : 0);
     </script>
   </body>
 </html>

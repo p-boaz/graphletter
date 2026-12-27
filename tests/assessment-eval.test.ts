@@ -7,14 +7,20 @@ import {
   failingModel,
 } from "../lib/ai/testing/mock-model";
 import { setCircuitBreakerOverrideForTesting } from "../lib/ai/circuit-breaker";
-import { digest, verifySource, type Pair } from "../scripts/assessment-quality/cases";
+import {
+  digest,
+  payrollSource,
+  verifySource,
+  type Pair,
+} from "../scripts/assessment-quality/cases";
 import {
   approvedBudget,
   projection,
   price,
+  reserve,
   type Trial,
 } from "../scripts/assessment-quality/protocol";
-import { labelPacket, readAnswers } from "../scripts/assessment-quality/worksheet";
+import { labelPacket, readAnswers, worksheet } from "../scripts/assessment-quality/worksheet";
 import { blindId, checkedTrials, reviewPacket } from "../scripts/assessment-quality/review";
 import { score, markdown } from "../scripts/assessment-quality/score";
 import { runJobs } from "../scripts/assessment-quality/runner";
@@ -63,17 +69,66 @@ test("detects changed documents, incomplete human decisions and missing maturity
   }
 });
 
-test("approval requires explicit dollars, respects the estimate and prices cached tokens once", () => {
-  const { estimatedUSD, calls } = projection([pair]);
-  assert.equal(calls, 3);
-  for (const value of [undefined, "", "-1", "0.01", "1e8", "Infinity", "NaN", "100USD", "1.001"]) {
-    assert.throws(() => approvedBudget(value, estimatedUSD), /approve-usd/);
+test("drafts require every field and real source lines and cannot serve as answers", () => {
+  const packet = labelPacket([pair]);
+  const draft = { value: "pass", reason: "Monday is present.", lines: [1] };
+  const input = {
+    fingerprint: packet.fingerprint,
+    suggestions: { [pair.id]: { A: draft, maturity: { ...draft, value: "1" } } },
+  };
+  assert.match(worksheet(packet, input), /"referenceMode":"ai-assisted"/);
+  assert.throws(() => readAnswers(packet, input));
+  assert.throws(() => worksheet(packet, { ...input, fingerprint: "other" }), /different/);
+  assert.throws(() => worksheet(packet, { ...input, suggestions: {} }), /Incomplete/);
+  for (const invalid of [{ lines: [2] }, { lines: [] }, { reason: " " }, { value: "maybe" }]) {
+    const row = { ...input.suggestions[pair.id], A: { ...draft, ...invalid } };
+    assert.throws(() => worksheet(packet, { ...input, suggestions: { [pair.id]: row } }));
   }
-  assert.equal(approvedBudget("1.00", estimatedUSD), 1);
+  assert.throws(
+    () =>
+      readAnswers(packet, {
+        fingerprint: packet.fingerprint,
+        referenceMode: "ai-assisted",
+        answers: labels,
+      }),
+    /different/
+  );
+});
+
+test("approval requires explicit dollars, respects the estimate and prices cached tokens once", () => {
+  const plan = projection([pair]);
+  assert.equal(plan.calls, 3);
+  for (const value of [undefined, "", "-1", "0.01", "1e8", "Infinity", "NaN", "100USD", "1.001"]) {
+    assert.throws(() => approvedBudget(value, plan), /approve-usd/);
+  }
+  const minimum = plan.budgetAtEstimatedUsageUSD;
+  assert.throws(() => approvedBudget(plan.estimatedUSD.toFixed(2), plan), /reserve/);
+  assert.throws(() => approvedBudget((minimum - 0.01).toFixed(2), plan), /reserve/);
+  assert.equal(approvedBudget(minimum.toFixed(2), plan), minimum);
+  assert.equal(approvedBudget("1.00", plan), 1);
   assert.equal(
     price({ inputTokens: 1_000_000, cachedInputTokens: 500_000, outputTokens: 10_000 }),
     1.525
   );
+});
+
+test("estimate budgets use the largest pre-job reserve including prior spend", () => {
+  const next = { ...pair, id: "next/TEST" };
+  const plan = projection([pair, next]);
+  const cents = (value: number) => Math.ceil(value * 100) / 100;
+  const second = reserve({ pair: next, track: "graphletter" });
+  assert.equal(plan.estimatedInputTokens, 37_000);
+  assert.equal(plan.estimatedOutputTokens, 22_000);
+  assert.equal(plan.budgetAtEstimatedUsageUSD, cents(0.135 + 0.07625 + second));
+  assert.equal(plan.budgetAtDoubleOutputUSD, cents(0.24 + 0.13625 + second));
+
+  // The longest document can require more room than the final job.
+  const long = { ...pair, content: "x".repeat(100_000) };
+  assert.equal(
+    projection([long, next]).budgetAtEstimatedUsageUSD,
+    cents(reserve({ pair: long, track: "graphletter" }))
+  );
+  assert.throws(() => projection([{ ...pair, content: "x".repeat(272_000) }]), /Reprice/);
 });
 
 function useFakeModel(t: test.TestContext, model: ReturnType<typeof mockObjectModel>) {
@@ -199,6 +254,9 @@ test("text matches, semantic support, false absence and false passes are distinc
   assert.equal(g.unsupported.matches, 1);
   assert.equal(g.falseMissing.matches, 1);
   assert.equal(g.falsePasses.matches, 1);
+  assert.equal(g.matchedPasses.percent, null);
+  assert.equal(g.missedPasses.percent, null);
+  assert.deepEqual(report.payroll, []);
   assert.equal(g.weightedAgreement.percent, 0);
   assert.equal(d.weightedAgreement.percent, 50);
   assert.equal(d.falsePasses.percent, null);
@@ -212,6 +270,66 @@ test("text matches, semantic support, false absence and false passes are distinc
   assert.match(markdown(report), /Hold for investigation/);
   assert.doesNotMatch(markdown(report), /private review note|Checked on Monday/);
   assert.equal(markdown(report), markdown(score(cases, rows, truth, reviews)));
+});
+
+test("blinded payroll reviews distinguish unsupported claims, silence and failed jobs", () => {
+  const early = { ...pair, source: payrollSource };
+  // Reuse only the scheduling key. The content and criteria remain invented.
+  const late = { ...early, id: "payroll-retest/IAC-17" };
+  const cases = [early, late];
+  const first = structuredClone(outcome("graphletter"));
+  first.results[0].result = "fail";
+  first.results[0].evidence_quotes = [];
+  const failed = { ...outcome("direct", late.id), issue: "No result", maturity: null };
+  const rows = checkedTrials(cases, [
+    first,
+    outcome("direct"),
+    outcome("graphletter", late.id),
+    failed,
+    outcome("repeat", late.id),
+  ]);
+  const packet = reviewPacket(cases, rows);
+  assert.doesNotMatch(JSON.stringify(packet), /graphletter|direct|repeat/);
+  assert.doesNotMatch(JSON.stringify(labelPacket(cases)), /removalClaim/);
+  assert.equal(packet.sheets.length, 4);
+  const rating = { falseMissing: "no", unsupported: "no" };
+  const raw = {
+    fingerprint: packet.fingerprint,
+    answers: {
+      [blindId(rows[0])]: { falseMissing: "no", removalClaim: "no_claim" },
+      [blindId(rows[1])]: { ...rating, removalClaim: "unverified · supported" },
+      [blindId(rows[2])]: { ...rating, removalClaim: "removed · supported" },
+      [blindId(rows[4])]: { ...rating, removalClaim: "still granted · unsupported" },
+    },
+  };
+  const reviews = readAnswers(packet, raw);
+  raw.answers[blindId(rows[0])].removalClaim = "";
+  assert.throws(() => readAnswers(packet, raw), /removalClaim/);
+  const truth = { ...labels, [late.id]: { A: "pass", maturity: "1", note: "private note" } };
+  const report = score(cases, rows, truth, reviews, "ai-assisted");
+  assert.equal(report.referenceMode, "ai-assisted");
+  assert.match(markdown(report), /AI-assisted reference decisions/);
+  assert.deepEqual(report.production.matchedPasses, { matches: 1, total: 2, percent: 50 });
+  assert.deepEqual(report.production.missedPasses, { matches: 1, total: 2, percent: 50 });
+  assert.equal(report.production.inspect.missedPasses[0].pair, early.id);
+  assert.equal(report.baseline.matchedPasses.total, 1);
+  assert.equal(report.baseline.agreementIncludingFailures.percent, 50);
+  assert.deepEqual(
+    report.payroll.map((s) => s.method),
+    ["reference", "graphletter", "direct", "reference", "graphletter", "direct", "repeat"]
+  );
+  assert.equal(report.payroll[5].decisions, null);
+  assert.equal(report.payroll[2].removalClaim, "unverified");
+  assert.equal(report.payroll[4].removalClaim, "removed");
+  assert.equal(report.payroll[6].removalSupport, "unsupported");
+  assert.deepEqual(report.hold, [
+    late.id + " · repeat · unsupported removal claim",
+    late.id + " · no usable comparison",
+  ]);
+  const draft = markdown(report);
+  assert.match(draft, /invented\/TEST \| Graphletter \| fail \| 1 \| no_claim/);
+  assert.match(draft, /One request \| unavailable \| unavailable \| unavailable \| unavailable/);
+  assert.doesNotMatch(draft + JSON.stringify(report), /private note|Checked on Monday/);
 });
 
 test("a recorded failure stays in the denominator and scope disputes are isolated", () => {

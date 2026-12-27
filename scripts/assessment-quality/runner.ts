@@ -22,8 +22,9 @@ import {
   jobs,
   knownUsage,
   maturity,
-  price,
+  maxOutput,
   rates,
+  reserve,
   trialSchema,
   usageSchema,
   type Job,
@@ -32,7 +33,6 @@ import {
 
 const directSchema = z.object({ assessments: z.array(finding), maturity });
 type Invoke = NonNullable<AssessmentLogContext["singleAttempt"]>;
-const maxOutput = 16_000;
 
 // Comparison only. Use one request with the same document, criteria and model.
 async function direct(pair: Pair, invoke: Invoke) {
@@ -64,16 +64,6 @@ ${pair.content}`,
     maturityAssessment: data.maturity,
     quality: validateObjectiveAssessmentQuality(results, pair.objectives),
   };
-}
-
-// Keep a reserve for the next whole job, with one input token per byte plus
-// prompt overhead. This local stop rule is not a provider-side billing limit.
-export function reserve({ pair, track }: Job) {
-  const inputTokens = Buffer.byteLength(JSON.stringify(pair)) + 16_384;
-  if (inputTokens > 272_000) throw new Error("Reprice long-context calls before use");
-  return (
-    expectedCalls(track) * price({ inputTokens, outputTokens: maxOutput, cachedInputTokens: 0 })
-  );
 }
 
 export function checkConfiguration(pairs: Pair[]) {

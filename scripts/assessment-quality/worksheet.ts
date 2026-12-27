@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { SCF_EDITION } from "../../lib/scf/catalog-stats";
-import { fingerprint, type Pair } from "./cases";
+import { digest, fingerprint, type Pair } from "./cases";
 
 export const verdicts = ["pass", "partial", "fail", "not_applicable"] as const;
 export interface Question {
@@ -64,13 +64,26 @@ export function labelPacket(pairs: Pair[]): Packet {
 
 const responses = z.strictObject({
   fingerprint: z.string(),
+  referenceMode: z.literal("ai-assisted").optional(),
+  draftDigest: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   answers: z.record(z.string(), z.record(z.string(), z.string())),
 });
 export type Answers = z.infer<typeof responses>["answers"];
 
+// Separate the two modes even if an older worksheet ignores extra fields on import.
+const assistedFingerprint = (packet: Packet, draftDigest: string) =>
+  digest("ai-assisted:" + packet.fingerprint + ":" + draftDigest);
+
 export function readAnswers(packet: Packet, input: unknown): Answers {
-  const { fingerprint, answers } = responses.parse(input);
-  if (fingerprint !== packet.fingerprint)
+  const { fingerprint, answers, referenceMode, draftDigest } = responses.parse(input);
+  if (referenceMode && packet.name !== "labels") throw new Error("Unexpected reference mode");
+  if (
+    Boolean(referenceMode) !== Boolean(draftDigest) ||
+    fingerprint !== (draftDigest ? assistedFingerprint(packet, draftDigest) : packet.fingerprint)
+  )
     throw new Error("Answers belong to a different worksheet");
   if (Object.keys(answers).length !== packet.sheets.length) throw new Error("Incomplete case list");
   for (const sheet of packet.sheets) {
@@ -89,10 +102,52 @@ export function readAnswers(packet: Packet, input: unknown): Answers {
   return answers;
 }
 
+const suggestion = z.strictObject({
+  value: z.string(),
+  reason: z.string().trim().min(1),
+  lines: z.array(z.number().int().positive()).min(1),
+});
+const drafts = z.strictObject({
+  fingerprint: z.string(),
+  suggestions: z.record(z.string(), z.record(z.string(), suggestion)),
+});
+
+function assistedPacket(packet: Packet, input: unknown) {
+  const { fingerprint, suggestions } = drafts.parse(input);
+  if (packet.name !== "labels" || fingerprint !== packet.fingerprint)
+    throw new Error("Suggestions belong to a different worksheet");
+  if (Object.keys(suggestions).length !== packet.sheets.length)
+    throw new Error("Incomplete draft case list");
+  for (const sheet of packet.sheets) {
+    const row = suggestions[sheet.id];
+    if (!row || Object.keys(row).length !== sheet.questions.length)
+      throw new Error("Check suggestions for " + sheet.id);
+    const lines = sheet.content.split("\n");
+    for (const { key, options } of sheet.questions) {
+      const draft = row[key];
+      if (
+        !draft ||
+        !options.includes(draft.value) ||
+        draft.lines.some((n) => !lines[n - 1]?.trim())
+      )
+        throw new Error(`Invalid suggestion or source line for ${sheet.id} / ${key}`);
+    }
+  }
+  const draftDigest = digest(JSON.stringify(suggestions));
+  return {
+    ...packet,
+    fingerprint: assistedFingerprint(packet, draftDigest),
+    draftDigest,
+    suggestions,
+    referenceMode: "ai-assisted",
+  };
+}
+
 // Data goes into an inert JSON element. Handbook text and model answers are
 // untrusted and must never become HTML, URLs or executable JavaScript.
-export function worksheet(packet: Packet) {
+export function worksheet(packet: Packet, input?: unknown) {
   const template = readFileSync("scripts/assessment-quality/worksheet.html", "utf8");
-  const data = JSON.stringify({ ...packet, edition: SCF_EDITION }).replaceAll("<", "\\u003c");
+  const review = input === undefined ? packet : assistedPacket(packet, input);
+  const data = JSON.stringify({ ...review, edition: SCF_EDITION }).replaceAll("<", "\\u003c");
   return template.replace("<!--PACKET-->", () => data);
 }

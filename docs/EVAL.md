@@ -27,6 +27,24 @@ Each case is a document or packet paired with one control. The original set has 
 
 The [case loader](../scripts/assessment-quality/cases.ts) checks the evidence request mappings and uses stable SCF objective identifiers in place of installation-specific database identifiers. It preserves the original Markdown, including front matter, to keep quotes reproducible. The selected catalog rows supply objective statements and maturity criteria. They supply no additional procedures, expected results or organization-specific maturity targets.
 
+### Optional AI-assisted review
+
+Use a separate worksheet if reviewers want to see AI suggestions before making their decisions. This measures agreement with an AI-assisted reference set. It cannot establish independent human accuracy.
+
+Prepare a local JSON file containing the `fingerprint` of the blank worksheet (the `corpus` value from `estimate`) and a `suggestions` object. Use case IDs as keys. Each case needs an entry for every objective ID and one for `maturity`. Each entry supplies a permitted `value` as a string, a `reason` and a `lines` array. Count lines from 1 in the exact source text, including headings and blank lines. Cite at least one nonblank line for each decision.
+
+For example, one entry for an invented objective could be
+
+```json
+{ "value": "partial", "reason": "The record gives a date but no reviewer.", "lines": [3] }
+```
+
+```sh
+pnpm eval:assessment prepare --drafts /path/to/drafts.json
+```
+
+Open `scripts/out/assessment-quality/ai-assisted.html`. The command checks the file locally. It does not generate suggestions or send evidence to a provider. Check the cited lines and select a rating for each question. You can accept remaining suggestions for one case without replacing your edits. **Save answers** exports `ai-assisted-labels.json`. **Resume** requires the same evidence and suggestions. The run record keeps the draft fingerprint. The report identifies the whole set as AI-assisted even if the reviewer changes every rating.
+
 ### Compare two methods
 
 - **Graphletter** uses the same [objective and maturity functions](../lib/ai/assess-evidence/evaluate-control.ts) as new assessments. Each pair gets two concurrent calls. The harness bypasses stored results, database writes, provider health updates and retries.
@@ -37,7 +55,14 @@ The result measures control feedback given prepared text and a selected control.
 
 ### Spending and execution
 
-`estimate` prints the current revision, source fingerprint, rates, expected cost, a higher-output scenario and a plan code. The initial schedule has 80 model requests. Estimates assume no cached input savings. Check [the configured rates](../scripts/assessment-quality/protocol.ts) against [OpenAI’s model pricing](https://developers.openai.com/api/docs/models/gpt-5.4) before approving a run. The higher-output figure is a scenario, not a ceiling.
+`estimate` prints the current revision, source fingerprint, rates, token estimates and a plan code. The initial schedule has 80 model requests. Estimates assume no cached input savings. Check [the configured rates](../scripts/assessment-quality/protocol.ts) against [OpenAI’s model pricing](https://developers.openai.com/api/docs/models/gpt-5.4) before approving a run.
+
+| Scenario                | Projected cost    | Budget needed to start every job at that usage |
+| ----------------------- | ----------------- | ---------------------------------------------- |
+| Expected usage          | `estimatedUSD`    | `budgetAtEstimatedUsageUSD`                    |
+| Twice the output tokens | `doubleOutputUSD` | `budgetAtDoubleOutputUSD`                      |
+
+Before each job, the runner checks the cost so far plus a reserve for that job. The budget column shows the largest such sum, rounded up to the next cent. The runner rejects budgets below `budgetAtEstimatedUsageUSD` before the first request. The reserve is not an extra charge. Actual usage can exceed either scenario and stop a run early.
 
 ```sh
 pnpm eval:assessment validate --labels /path/to/labels.json
@@ -64,7 +89,9 @@ The run directory contains a draft `report.md`, a detailed `report.json` and the
 
 - Report agreement on usable results and across all scheduled objectives. Recorded failures count against the latter. Missing jobs, duplicate records and changed quotes invalidate the report.
 - The weighted score deducts two points for a pass versus fail and one for an adjacent mismatch. Each comparable objective starts with two points. Inapplicable decisions stay outside that score. The report lists applicability disputes separately.
-- Count false passes among predicted passes. Count false absence claims per reviewed assessment. Count source matches among proposed quotes, and unsupported findings among assessments with citations.
+- Count false passes among predicted passes. For usable results, count how many of the reviewer's passes each method matched or missed. A failed assessment supplies no objective decisions.
+- Count false absence claims per reviewed assessment. Count source matches among proposed quotes, and unsupported findings among assessments with citations.
+- Read the payroll table in order. Compare each method with the reviewer at each stage. Check when the conclusion about a privilege changes. A missing result appears as `unavailable`. The separate claim rating comes from the blinded review.
 - Compare maturity exactly and within one level. Signed error is the model level minus the reviewer level. Positive values mean overstatement. Compare objective agreement for reported confidence below 0.6, from 0.6 to below 0.9, and from 0.9 upward.
 - Report the written feedback bands, changes on repeated cases, elapsed time and cost from recorded usage. Review flagged cases before interpreting averages.
 

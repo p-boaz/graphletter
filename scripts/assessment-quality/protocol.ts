@@ -83,6 +83,18 @@ export function knownUsage(row: Trial) {
   return row.usage.length === expectedCalls(row.track) && row.usage.every(Boolean);
 }
 
+export const maxOutput = 16_000;
+
+// Keep a reserve for the next whole job, with one input token per byte plus
+// prompt overhead. This local stop rule is not a provider-side billing limit.
+export function reserve({ pair, track }: Job) {
+  const inputTokens = Buffer.byteLength(JSON.stringify(pair)) + 16_384;
+  if (inputTokens > 272_000) throw new Error("Reprice long-context calls before use");
+  return (
+    expectedCalls(track) * price({ inputTokens, outputTokens: maxOutput, cachedInputTokens: 0 })
+  );
+}
+
 export function projection(pairs: Pair[]) {
   const plan = jobs(pairs);
   const estimates = plan.map(({ track }) =>
@@ -90,12 +102,19 @@ export function projection(pairs: Pair[]) {
       ? { inputTokens: 6_500, outputTokens: 4_000, cachedInputTokens: 0 }
       : { inputTokens: 12_000, outputTokens: 7_000, cachedInputTokens: 0 }
   );
-  const total = (factor: number) =>
-    Number(
-      estimates
-        .reduce((n, u) => n + price({ ...u, outputTokens: u.outputTokens * factor }), 0)
-        .toFixed(2)
-    );
+  function scenario(factor: number) {
+    let spent = 0;
+    let required = 0;
+    for (const [i, job] of plan.entries()) {
+      // The runner checks the next job before it records that job's usage.
+      required = Math.max(required, spent + reserve(job));
+      const usage = estimates[i];
+      spent += price({ ...usage, outputTokens: usage.outputTokens * factor });
+    }
+    return { cost: Number(spent.toFixed(2)), budget: Math.ceil(required * 100) / 100 };
+  }
+  const expected = scenario(1);
+  const doubled = scenario(2);
   return {
     corpus: fingerprint(pairs),
     ...assessmentContractMetadata(),
@@ -103,18 +122,24 @@ export function projection(pairs: Pair[]) {
     cases: pairs.length,
     repeats: plan.filter((j) => j.track === "repeat").length,
     calls: plan.reduce((sum, j) => sum + expectedCalls(j.track), 0),
-    estimatedUSD: total(1),
-    doubleOutputUSD: total(2),
+    estimatedInputTokens: estimates.reduce((sum, u) => sum + u.inputTokens, 0),
+    estimatedOutputTokens: estimates.reduce((sum, u) => sum + u.outputTokens, 0),
+    estimatedUSD: expected.cost,
+    budgetAtEstimatedUsageUSD: expected.budget,
+    doubleOutputUSD: doubled.cost,
+    budgetAtDoubleOutputUSD: doubled.budget,
   };
 }
-export function approvedBudget(value: string | undefined, estimate: number) {
+export function approvedBudget(value: string | undefined, plan: ReturnType<typeof projection>) {
   if (
     !value ||
     !/^\d+(\.\d{1,2})?$/.test(value) ||
     !Number.isFinite(Number(value)) ||
-    Number(value) < estimate
+    Number(value) < plan.budgetAtEstimatedUsageUSD
   ) {
-    throw new Error("Review the estimate and supply a per-run --approve-usd amount covering it.");
+    throw new Error(
+      `Review the estimate. This schedule needs explicit --approve-usd approval of at least $${plan.budgetAtEstimatedUsageUSD.toFixed(2)} including the reserve.`
+    );
   }
   return Number(value);
 }
